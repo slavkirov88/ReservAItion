@@ -118,6 +118,7 @@ export default async function DashboardPage() {
     completed: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
     no_show: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30',
     pending_payment: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+    hold: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
   }
 
   const statusLabels: Record<string, string> = {
@@ -127,6 +128,7 @@ export default async function DashboardPage() {
     completed: 'Завършена',
     no_show: 'Неявил се',
     pending_payment: 'Чака плащане',
+    hold: 'Задържана',
   }
 
   return (
