@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const { data: property } = await ctx.db.from('properties').select('id, name').eq('id', b.propertyId).single()
   if (!property) return NextResponse.json({ error: 'Имотът не е намерен' }, { status: 404 })
 
-  // Същата заетост като в iCal каналите. loadOccupancy сам гледа 120 дни назад по check_in_date
+  // Същата заетост като в iCal каналите. loadOccupancy сам гледа 400 дни назад по check_in_date (максималният престой е 365 нощи)
   // спрямо `from`, затова from = checkIn - 1 хваща и по-ранно започнал престой, който още застъпва новия.
   let clash
   try {

@@ -9,7 +9,7 @@ export async function loadOccupancy(db: SupabaseClient, propertyId: string, from
   const [res, ext, man] = await Promise.all([
     db.from('reservations').select('id, guest_name, check_in_date, check_out_date, status')
       .eq('property_id', propertyId).in('status', ['confirmed', 'hold'])
-      .gte('check_in_date', addDays(from, -120)),
+      .gte('check_in_date', addDays(from, -400)),
     db.from('external_blocks').select('id, channel, start_date, end_date, removed_at')
       .eq('property_id', propertyId).is('removed_at', null).gte('end_date', from),
     db.from('blocked_dates').select('id, start_date, end_date, reason')
@@ -32,7 +32,7 @@ function prepFromReservation(r: Record<string, unknown>): GuestPrep {
 export async function loadCleaningInputs(db: SupabaseClient, propertyIds: string[], from: string, to: string) {
   // .in() с празен масив дава невалиден PostgREST филтър - няма какво да се зареди.
   if (propertyIds.length === 0) return { stays: [] as StayInput[], manual: [] as ManualTaskInput[] }
-  const lookBack = addDays(from, -120)
+  const lookBack = addDays(from, -400)
   const [res, ext, tasks] = await Promise.all([
     db.from('reservations').select('id, property_id, guest_name, check_in_date, check_out_date, adults, children, cot, extra_towels, extra_sheets, cleaner_note')
       .in('property_id', propertyIds).eq('status', 'confirmed').gte('check_in_date', lookBack),
