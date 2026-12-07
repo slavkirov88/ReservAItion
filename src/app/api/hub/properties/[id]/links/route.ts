@@ -18,10 +18,24 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   for (const channel of LINK_CHANNELS) {
     const url = parsed.value[channel]
     if (url === undefined) continue
+    const { data: existing, error: readError } = await ctx.db.from('channel_links').select('url').eq('property_id', id).eq('channel', channel).maybeSingle()
+    if (readError) return NextResponse.json({ error: readError.message }, { status: 500 })
+    // Друг адрес (или изтриване) означава друга обява: старите блокове не трябва да останат.
+    const clearBlocks = async () => {
+      const { error } = await ctx.db.from('external_blocks').update({ removed_at: new Date().toISOString() })
+        .eq('property_id', id).eq('channel', channel).is('removed_at', null)
+      return error
+    }
     if (url === '') {
       const { error } = await ctx.db.from('channel_links').delete().eq('property_id', id).eq('channel', channel)
       if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      const blocksError = await clearBlocks()
+      if (blocksError) return NextResponse.json({ error: blocksError.message }, { status: 500 })
       continue
+    }
+    if (existing && existing.url !== url) {
+      const blocksError = await clearBlocks()
+      if (blocksError) return NextResponse.json({ error: blocksError.message }, { status: 500 })
     }
     const { error } = await ctx.db.from('channel_links').upsert(
       { tenant_id: ctx.tenantId, property_id: id, channel, url, fail_count: 0, last_error: null },
