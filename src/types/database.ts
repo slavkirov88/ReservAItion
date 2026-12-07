@@ -149,7 +149,7 @@ export type ReservationRow = {
   room_id: string | null
   check_in_date: string
   check_out_date: string | null
-  status: 'inquiry' | 'confirmed' | 'cancelled' | 'no_show' | 'completed' | 'pending_payment'
+  status: 'inquiry' | 'confirmed' | 'cancelled' | 'no_show' | 'completed' | 'pending_payment' | 'hold'
   channel: 'phone' | 'chat' | 'manual'
   notes: string | null
   guests_count: number | null
@@ -161,6 +161,13 @@ export type ReservationRow = {
   total_amount: number | null
   deposit_amount: number | null
   deposit_expires_at: string | null
+  property_id: string | null
+  hold_expires_at: string | null
+  hold_reminder_stage: number
+  cot: boolean
+  extra_towels: number
+  extra_sheets: number
+  cleaner_note: string | null
   created_at: string
   updated_at: string
 }
@@ -266,7 +273,7 @@ export type ReservationInsert = {
   room_id?: string | null
   check_in_date: string
   check_out_date?: string | null
-  status?: 'inquiry' | 'confirmed' | 'cancelled' | 'no_show' | 'completed' | 'pending_payment'
+  status?: 'inquiry' | 'confirmed' | 'cancelled' | 'no_show' | 'completed' | 'pending_payment' | 'hold'
   channel: 'phone' | 'chat' | 'manual'
   notes?: string | null
   guests_count?: number | null
@@ -277,6 +284,13 @@ export type ReservationInsert = {
   total_amount?: number | null
   deposit_amount?: number | null
   deposit_expires_at?: string | null
+  property_id?: string | null
+  hold_expires_at?: string | null
+  hold_reminder_stage?: number
+  cot?: boolean
+  extra_towels?: number
+  extra_sheets?: number
+  cleaner_note?: string | null
   created_at?: string
   updated_at?: string
 }
