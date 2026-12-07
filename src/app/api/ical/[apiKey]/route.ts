@@ -25,6 +25,7 @@ export async function GET(
       .select('*')
       .eq('tenant_id', tenant.id)
       .in('status', ['confirmed'])
+      .is('property_id', null)
       .order('check_in_date', { ascending: true }),
     supabase
       .from('blocked_dates')

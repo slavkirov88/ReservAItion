@@ -45,14 +45,16 @@ export default async function DashboardPage() {
       .eq('tenant_id', tenant.id)
       .gte('check_in_date', `${today}T00:00:00`)
       .lte('check_in_date', `${today}T23:59:59`)
-      .in('status', ['confirmed']),
+      .in('status', ['confirmed'])
+      .is('property_id', null),
     supabase
       .from('reservations')
       .select('id', { count: 'exact' })
       .eq('tenant_id', tenant.id)
       .gte('check_out_date', `${today}T00:00:00`)
       .lte('check_out_date', `${today}T23:59:59`)
-      .in('status', ['confirmed']),
+      .in('status', ['confirmed'])
+      .is('property_id', null),
     supabase
       .from('conversations')
       .select('channel')
