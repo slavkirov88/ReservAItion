@@ -17,23 +17,32 @@ export async function GET(request: Request) {
   const now = new Date()
 
   const { data: holds, error } = await db.from('reservations')
-    .select('id, property_id, guest_name, guest_phone, check_in_date, check_out_date, hold_expires_at, hold_reminder_stage, properties(name)')
+    .select('id, property_id, guest_name, guest_phone, check_in_date, check_out_date, hold_expires_at, hold_reminder_stage, notes, properties(name)')
     .eq('status', 'hold')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   let expired = 0, reminded = 0
   for (const h of holds ?? []) {
-    if (!h.hold_expires_at) continue
     const name = propertyName(h.properties)
     const guest = h.guest_name || '-'
     const phone = h.guest_phone || '-'
     const dates = `${String(h.check_in_date ?? '').slice(0, 10)} до ${String(h.check_out_date ?? '').slice(0, 10)}`
 
+    if (!h.hold_expires_at) {
+      // аномалия: задържане без срок не се освобождава тихо
+      const sent = await sendTelegram('Задържане без срок', {
+        Имот: name, Гост: guest, Телефон: phone, Дати: dates,
+        Забележка: 'Задържането няма час на изтичане и не е пипнато. Провери го на ръка.',
+      })
+      if (!sent) console.error('[Cron] hub-holds: no-expiry alert not delivered', h.id)
+      continue
+    }
+
     try {
       if (isExpired(h.hold_expires_at, now)) {
         // .eq('status','hold') пази от състезание с „Платено" в същия момент
         const { data: upd } = await db.from('reservations')
-          .update({ status: 'cancelled', notes: 'Задържането изтече без капаро' })
+          .update({ status: 'cancelled', notes: [h.notes, 'Задържането изтече без капаро'].filter(Boolean).join('\n') })
           .eq('id', h.id).eq('status', 'hold').select('id')
         if (upd && upd.length) {
           expired++
