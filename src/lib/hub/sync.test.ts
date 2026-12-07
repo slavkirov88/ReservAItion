@@ -20,6 +20,13 @@ const TODAY = '2026-07-01'
 const stored = (uid: string, s: string, e: string, removed: string | null = null): StoredBlock => ({ uid, start_date: s, end_date: e, removed_at: removed })
 
 describe('syncLink', () => {
+  it('saveResult throwing is recorded as a failure', async () => {
+    const { d, calls } = deps(cal(ev('a', '20260710', '20260715')))
+    d.saveResult = async () => { throw new Error('db down') }
+    const r = await syncLink(link, d, TODAY)
+    expect(r).toMatchObject({ status: 'failed', failCount: 1 })
+    expect(calls.failures).toBe(1)
+  })
   it('adds new events', async () => {
     const { d, calls } = deps(cal(ev('a', '20260710', '20260715')))
     const r = await syncLink(link, d, TODAY)

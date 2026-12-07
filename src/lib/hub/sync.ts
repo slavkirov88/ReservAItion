@@ -52,7 +52,11 @@ export async function syncLink(link: LinkRow, deps: SyncDeps, today: string): Pr
   const seen = new Set(events.map(e => e.uid))
   const removedUids = active.filter(b => !seen.has(b.uid)).map(b => b.uid)
 
-  await deps.saveResult(link, { upserts, removedUids })
+  try {
+    await deps.saveResult(link, { upserts, removedUids })
+  } catch (e) {
+    return fail(link, deps, 'грешка при запис: ' + (e instanceof Error ? e.message : String(e)))
+  }
   return {
     status: 'ok',
     added: upserts.filter(e => !byUid.has(e.uid)).length,

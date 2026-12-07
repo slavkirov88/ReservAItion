@@ -20,9 +20,11 @@ function depsFor(db: SupabaseClient, tenantId: string, propertyName: string): Sy
       return data ?? []
     },
     async saveResult(link, r) {
-      if (r.upserts.length) {
+      // един и същ uid два пъти в един upsert води до Postgres 21000; последният печели
+      const unique = [...new Map(r.upserts.map(e => [e.uid, e])).values()]
+      if (unique.length) {
         const { error } = await db.from('external_blocks').upsert(
-          r.upserts.map(e => ({
+          unique.map(e => ({
             tenant_id: tenantId, property_id: link.property_id, channel: link.channel,
             uid: e.uid, start_date: e.start, end_date: e.end, removed_at: null,
           })),
@@ -37,11 +39,13 @@ function depsFor(db: SupabaseClient, tenantId: string, propertyName: string): Sy
         if (error) throw new Error(error.message)
       }
       const now = new Date().toISOString()
-      await db.from('channel_links').update({ last_synced_at: now, last_ok_at: now, fail_count: 0, last_error: null }).eq('id', link.id)
+      const { error: linkErr } = await db.from('channel_links').update({ last_synced_at: now, last_ok_at: now, fail_count: 0, last_error: null }).eq('id', link.id)
+      if (linkErr) throw new Error(linkErr.message)
     },
     async markFailure(link, reason) {
       const failCount = link.fail_count + 1
-      await db.from('channel_links').update({ last_synced_at: new Date().toISOString(), fail_count: failCount, last_error: reason }).eq('id', link.id)
+      const { error } = await db.from('channel_links').update({ last_synced_at: new Date().toISOString(), fail_count: failCount, last_error: reason }).eq('id', link.id)
+      if (error) throw new Error(error.message)
       return failCount
     },
     async notify(message) {
@@ -82,17 +86,22 @@ export async function runHubSync(db: SupabaseClient) {
   }))
 
   let alerts = 0
+  const errors: string[] = []
   for (const [propertyId, { tenantId, name }] of touched) {
-    const items = await loadOccupancy(db, propertyId, today)
-    for (const c of findConflicts(items)) {
-      const { data: fresh } = await db.from('hub_alerts')
-        .upsert({ tenant_id: tenantId, alert_key: `conflict:${propertyId}:${c.key}` }, { onConflict: 'tenant_id,alert_key', ignoreDuplicates: true })
-        .select('id')
-      if (fresh && fresh.length > 0) {
-        alerts++
-        await sendTelegram('ДВОЙНА РЕЗЕРВАЦИЯ', { Съобщение: conflictMessage(name, c) })
+    try {
+      const items = await loadOccupancy(db, propertyId, today)
+      for (const c of findConflicts(items)) {
+        const { data: fresh } = await db.from('hub_alerts')
+          .upsert({ tenant_id: tenantId, alert_key: `conflict:${propertyId}:${c.key}` }, { onConflict: 'tenant_id,alert_key', ignoreDuplicates: true })
+          .select('id')
+        if (fresh && fresh.length > 0) {
+          alerts++
+          await sendTelegram('ДВОЙНА РЕЗЕРВАЦИЯ', { Съобщение: conflictMessage(name, c) })
+        }
       }
+    } catch (e) {
+      errors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
-  return { synced: results.length, alerts, results }
+  return { synced: results.length, alerts, results, errors }
 }
