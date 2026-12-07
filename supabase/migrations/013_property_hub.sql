@@ -113,6 +113,8 @@ BEGIN
   LOOP
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO service_role', t);
+    -- Supabase дава права на anon по подразбиране; тези таблици не са публични.
+    EXECUTE format('REVOKE ALL ON public.%I FROM anon', t);
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS "%1$s_owner_all" ON %1$I', t);
   END LOOP;
