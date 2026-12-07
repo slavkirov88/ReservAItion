@@ -1,0 +1,100 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { PropertiesNav } from '@/components/properties/PropertiesNav'
+import { CalendarGrid } from '@/components/properties/CalendarGrid'
+import type { OccupancyItem } from '@/lib/hub/types'
+
+type Data = { from: string; days: number; properties: { id: string; name: string }[]; items: Record<string, OccupancyItem[]> }
+
+async function errorOf(r: Response): Promise<string> {
+  try { return (await r.json()).error ?? `Грешка ${r.status}` } catch { return `Грешка ${r.status}` }
+}
+
+export default function PropertiesPage() {
+  const router = useRouter()
+  const [data, setData] = useState<Data | null>(null)
+  const [sel, setSel] = useState<{ propertyId: string; item: OccupancyItem } | null>(null)
+  const [msg, setMsg] = useState('')
+  const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/hub/calendar?days=42')
+      .then(async r => {
+        if (cancelled) return
+        if (r.ok) setData(await r.json()); else setLoadError(await errorOf(r))
+      })
+      .catch(() => { if (!cancelled) setLoadError('Неуспешно зареждане на календара') })
+    return () => { cancelled = true }
+  }, [])
+
+  async function saveGuests(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!sel) return
+    const f = new FormData(e.currentTarget)
+    const r = await fetch(`/api/hub/external-blocks/${sel.item.refId}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        adults: Number(f.get('adults')), children: Number(f.get('children') || 0), cot: f.get('cot') === 'on',
+        extraTowels: Number(f.get('towels') || 0), extraSheets: Number(f.get('sheets') || 0), note: String(f.get('note') || ''),
+      }),
+    })
+    if (r.ok) { setMsg('Запазено'); setSel(null) } else setMsg(await errorOf(r))
+  }
+
+  async function addCleaning(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    const r = await fetch('/api/hub/cleaning-tasks', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ propertyId: f.get('propertyId'), date: f.get('date'), time: f.get('time') || null, note: String(f.get('note') || '') }),
+    })
+    setMsg(r.ok ? 'Почистването е добавено' : await errorOf(r))
+  }
+
+  if (!data) return <div><PropertiesNav />{loadError ? <p className="text-sm text-red-600">{loadError}</p> : <p>Зареждане...</p>}</div>
+  const isExternal = sel && (sel.item.source === 'booking' || sel.item.source === 'airbnb')
+  return (
+    <div className="space-y-6">
+      <PropertiesNav />
+      <h1 className="text-2xl font-bold">Календар на имотите</h1>
+      {data.properties.length === 0 && <p>Още няма имоти. Добави ги в &bdquo;Имоти и линкове&ldquo;.</p>}
+      <CalendarGrid
+        from={data.from} days={data.days} properties={data.properties} items={data.items}
+        onFree={(pid, day) => router.push(`/properties/new?property=${pid}&date=${day}`)}
+        onItem={(propertyId, item) => setSel({ propertyId, item })}
+      />
+      {msg && <p className="text-sm text-emerald-700">{msg}</p>}
+
+      {sel && (
+        <div className="rounded border p-3 text-sm">
+          <p className="font-medium">{sel.item.label}: {sel.item.start} до {sel.item.end}</p>
+          {isExternal ? (
+            <form onSubmit={saveGuests} className="mt-2 grid max-w-md grid-cols-2 gap-2">
+              <label>Възрастни<input name="adults" type="number" min={1} max={30} required className="w-full border bg-background p-1" /></label>
+              <label>Деца<input name="children" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
+              <label>Допълнителни кърпи<input name="towels" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
+              <label>Допълнителни чаршафи<input name="sheets" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
+              <label className="col-span-2"><input name="cot" type="checkbox" /> Кошара</label>
+              <label className="col-span-2">Бележка<input name="note" maxLength={500} className="w-full border bg-background p-1" /></label>
+              <button className="col-span-2 rounded bg-primary p-2 text-primary-foreground">Запази гостите</button>
+            </form>
+          ) : <p className="text-muted-foreground">Директните резервации се управляват от &bdquo;Задържани&ldquo;.</p>}
+          <button type="button" className="mt-2 underline" onClick={() => setSel(null)}>затвори</button>
+        </div>
+      )}
+
+      <form onSubmit={addCleaning} className="grid max-w-md grid-cols-2 gap-2 rounded border p-3 text-sm">
+        <h2 className="col-span-2 font-semibold">Добави допълнително почистване</h2>
+        <label className="col-span-2">Имот
+          <select name="propertyId" required className="w-full border bg-background p-1">{data.properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        </label>
+        <label>Дата<input name="date" type="date" required className="w-full border bg-background p-1" /></label>
+        <label>Час (по желание)<input name="time" type="time" className="w-full border bg-background p-1" /></label>
+        <label className="col-span-2">Бележка<input name="note" maxLength={500} placeholder="по желание на госта" className="w-full border bg-background p-1" /></label>
+        <button className="col-span-2 rounded bg-primary p-2 text-primary-foreground">Добави</button>
+      </form>
+    </div>
+  )
+}
