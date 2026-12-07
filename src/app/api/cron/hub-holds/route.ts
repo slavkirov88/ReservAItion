@@ -1,0 +1,65 @@
+import { NextResponse } from 'next/server'
+import { cronAuthorized } from '@/lib/hub/cron-auth'
+import { serviceDb } from '@/lib/hub/db'
+import { isExpired, reminderToSend } from '@/lib/hub/holds'
+import { propertyName } from '@/lib/hub/sync-runner'
+import { sendTelegram } from '@/lib/lead-notify'
+
+export const maxDuration = 60
+
+const fmtExpiry = new Intl.DateTimeFormat('bg-BG', {
+  timeZone: 'Europe/Sofia', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+})
+
+export async function GET(request: Request) {
+  if (!cronAuthorized(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const db = serviceDb()
+  const now = new Date()
+
+  const { data: holds, error } = await db.from('reservations')
+    .select('id, property_id, guest_name, guest_phone, check_in_date, check_out_date, hold_expires_at, hold_reminder_stage, properties(name)')
+    .eq('status', 'hold')
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  let expired = 0, reminded = 0
+  for (const h of holds ?? []) {
+    if (!h.hold_expires_at) continue
+    const name = propertyName(h.properties)
+    const guest = h.guest_name || '-'
+    const phone = h.guest_phone || '-'
+    const dates = `${String(h.check_in_date ?? '').slice(0, 10)} до ${String(h.check_out_date ?? '').slice(0, 10)}`
+
+    try {
+      if (isExpired(h.hold_expires_at, now)) {
+        // .eq('status','hold') пази от състезание с „Платено" в същия момент
+        const { data: upd } = await db.from('reservations')
+          .update({ status: 'cancelled', notes: 'Задържането изтече без капаро' })
+          .eq('id', h.id).eq('status', 'hold').select('id')
+        if (upd && upd.length) {
+          expired++
+          await sendTelegram('Датите са освободени', {
+            Имот: name, Гост: guest, Дати: dates, Телефон: phone,
+            Забележка: 'Капарото не е получено в срок. В Booking и Airbnb ще се върнат свободни след следващото им теглене (2-3 ч).',
+          })
+        }
+        continue
+      }
+
+      const stage = reminderToSend(h.hold_expires_at, now, h.hold_reminder_stage ?? 0)
+      if (stage) {
+        const { data: upd } = await db.from('reservations')
+          .update({ hold_reminder_stage: stage }).eq('id', h.id).eq('status', 'hold').select('id')
+        if (upd && upd.length) {
+          reminded++
+          await sendTelegram(stage === 2 ? 'СКОРО ИЗТИЧА: още няма капаро' : 'Напомняне: чакаме капаро', {
+            Имот: name, Гост: guest, Телефон: phone, Дати: dates,
+            Изтича: fmtExpiry.format(new Date(h.hold_expires_at)),
+          })
+        }
+      }
+    } catch (e) {
+      console.error('[Cron] hub-holds', h.id, e)
+    }
+  }
+  return NextResponse.json({ checked: holds?.length ?? 0, expired, reminded })
+}

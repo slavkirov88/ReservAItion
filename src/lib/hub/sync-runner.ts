@@ -51,7 +51,7 @@ function depsFor(db: SupabaseClient, tenantId: string, propertyName: string): Sy
 }
 
 /** PostgREST връща обект за many-to-one, но типовете/версиите може да дадат масив. */
-function propertyName(embedded: unknown): string {
+export function propertyName(embedded: unknown): string {
   const first = Array.isArray(embedded) ? embedded[0] : embedded
   const name = (first as { name?: unknown } | null | undefined)?.name
   return typeof name === 'string' && name ? name : 'имот'
