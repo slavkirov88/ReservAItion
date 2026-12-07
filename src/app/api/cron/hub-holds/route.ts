@@ -37,10 +37,11 @@ export async function GET(request: Request) {
           .eq('id', h.id).eq('status', 'hold').select('id')
         if (upd && upd.length) {
           expired++
-          await sendTelegram('Датите са освободени', {
+          const sent = await sendTelegram('Датите са освободени', {
             Имот: name, Гост: guest, Дати: dates, Телефон: phone,
             Забележка: 'Капарото не е получено в срок. В Booking и Airbnb ще се върнат свободни след следващото им теглене (2-3 ч).',
           })
+          if (!sent) console.error('[Cron] hub-holds: expiry notice not delivered', h.id)
         }
         continue
       }
@@ -50,11 +51,17 @@ export async function GET(request: Request) {
         const { data: upd } = await db.from('reservations')
           .update({ hold_reminder_stage: stage }).eq('id', h.id).eq('status', 'hold').select('id')
         if (upd && upd.length) {
-          reminded++
-          await sendTelegram(stage === 2 ? 'СКОРО ИЗТИЧА: още няма капаро' : 'Напомняне: чакаме капаро', {
+          const sent = await sendTelegram(stage === 2 ? 'СКОРО ИЗТИЧА: още няма капаро' : 'Напомняне: чакаме капаро', {
             Имот: name, Гост: guest, Телефон: phone, Дати: dates,
             Изтича: fmtExpiry.format(new Date(h.hold_expires_at)),
           })
+          if (sent) {
+            reminded++
+          } else {
+            // не е доставено: връщаме етапа, за да се опита пак
+            await db.from('reservations')
+              .update({ hold_reminder_stage: h.hold_reminder_stage ?? 0 }).eq('id', h.id).eq('status', 'hold')
+          }
         }
       }
     } catch (e) {

@@ -95,8 +95,14 @@ export async function runHubSync(db: SupabaseClient) {
           .upsert({ tenant_id: tenantId, alert_key: `conflict:${propertyId}:${c.key}` }, { onConflict: 'tenant_id,alert_key', ignoreDuplicates: true })
           .select('id')
         if (fresh && fresh.length > 0) {
-          alerts++
-          await sendTelegram('ДВОЙНА РЕЗЕРВАЦИЯ', { Съобщение: conflictMessage(name, c) })
+          const sent = await sendTelegram('ДВОЙНА РЕЗЕРВАЦИЯ', { Съобщение: conflictMessage(name, c) })
+          if (sent) {
+            alerts++
+          } else {
+            // не е доставено: махаме реда, за да се опита пак при следващото пускане
+            const { error: delErr } = await db.from('hub_alerts').delete().eq('id', fresh[0].id)
+            if (delErr) throw new Error(delErr.message)
+          }
         }
       }
     } catch (e) {
