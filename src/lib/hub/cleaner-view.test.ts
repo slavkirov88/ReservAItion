@@ -1,0 +1,54 @@
+import { prepText, jobTitle, ownerRows, isValidToken, parseWeek } from './cleaner-view'
+import type { GuestPrep, OccupancyItem } from './types'
+
+const base: GuestPrep = { adults: 2, children: 0, cot: false, extraTowels: 0, extraSheets: 0, note: '', known: true }
+
+describe('prepText', () => {
+  it('null е празен низ', () => expect(prepText(null)).toBe(''))
+  it('пълен пример', () => {
+    expect(prepText({ ...base, children: 1, cot: true, extraTowels: 2, extraSheets: 1, note: 'късно' }))
+      .toBe('2 възрастни · 1 дете · кошара · +2 кърпи · +1 комплект чаршафи · късно')
+  })
+  it('единствено и множествено число', () => {
+    expect(prepText({ ...base, adults: 1 })).toBe('1 възрастен')
+    expect(prepText({ ...base, children: 2, extraTowels: 1, extraSheets: 3 })).toBe('2 възрастни · 2 деца · +1 кърпа · +3 комплекта чаршафи')
+  })
+  it('непознат брой гости', () => {
+    expect(prepText({ ...base, adults: null, known: false })).toBe('Брой гости: непознат, питай')
+    expect(prepText({ ...base, adults: null, known: false, note: 'бележка' })).toBe('Брой гости: непознат, питай · бележка')
+  })
+})
+
+describe('jobTitle', () => {
+  it('заглавия', () => {
+    expect(jobTitle('turnover')).toBe('Смяна')
+    expect(jobTitle('midstay')).toBe('Междинно почистване')
+    expect(jobTitle('extra')).toBe('Допълнително почистване')
+  })
+})
+
+describe('ownerRows', () => {
+  it('връща само начало и край, без имена', () => {
+    const items: OccupancyItem[] = [{ start: '2026-12-10', end: '2026-12-12', source: 'direct', refId: 'r1', label: 'Иван Иванов +359888123456' }]
+    const rows = ownerRows(items)
+    expect(rows).toEqual([{ start: '2026-12-10', end: '2026-12-12' }])
+    expect(Object.keys(rows[0]).sort()).toEqual(['end', 'start'])
+    expect(JSON.stringify(rows)).not.toContain('Иван')
+  })
+})
+
+describe('isValidToken', () => {
+  it('приема 64 hex малки букви', () => expect(isValidToken('a'.repeat(64))).toBe(true))
+  it('отхвърля останалото', () => {
+    for (const t of ['', 'abc', 'A'.repeat(64), 'g'.repeat(64), 'a'.repeat(65), 'a'.repeat(63) + '\n'])
+      expect(isValidToken(t)).toBe(false)
+  })
+})
+
+describe('parseWeek', () => {
+  it('валидна дата', () => expect(parseWeek('2026-12-07')).toBe('2026-12-07'))
+  it('невалидни стойности дават null', () => {
+    for (const w of [undefined, '', 'x', '2026-02-30', '2026-13-01', '2026-1-1', '2026-12-07x'])
+      expect(parseWeek(w)).toBeNull()
+  })
+})

@@ -45,14 +45,16 @@ export default async function DashboardPage() {
       .eq('tenant_id', tenant.id)
       .gte('check_in_date', `${today}T00:00:00`)
       .lte('check_in_date', `${today}T23:59:59`)
-      .in('status', ['confirmed']),
+      .in('status', ['confirmed'])
+      .is('property_id', null),
     supabase
       .from('reservations')
       .select('id', { count: 'exact' })
       .eq('tenant_id', tenant.id)
       .gte('check_out_date', `${today}T00:00:00`)
       .lte('check_out_date', `${today}T23:59:59`)
-      .in('status', ['confirmed']),
+      .in('status', ['confirmed'])
+      .is('property_id', null),
     supabase
       .from('conversations')
       .select('channel')
@@ -118,6 +120,7 @@ export default async function DashboardPage() {
     completed: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
     no_show: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30',
     pending_payment: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+    hold: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
   }
 
   const statusLabels: Record<string, string> = {
@@ -127,6 +130,7 @@ export default async function DashboardPage() {
     completed: 'Завършена',
     no_show: 'Неявил се',
     pending_payment: 'Чака плащане',
+    hold: 'Задържана',
   }
 
   return (

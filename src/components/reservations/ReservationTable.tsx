@@ -21,7 +21,7 @@ type Reservation = {
   guest_email: string | null
   check_in_date: string
   check_out_date: string | null
-  status: 'inquiry' | 'confirmed' | 'cancelled' | 'completed' | 'no_show' | 'pending_payment'
+  status: 'inquiry' | 'confirmed' | 'cancelled' | 'completed' | 'no_show' | 'pending_payment' | 'hold'
   channel: string
   notes: string | null
   room_type_id: string | null
@@ -36,6 +36,7 @@ const statusColors: Record<string, string> = {
   completed: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
   no_show: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30',
   pending_payment: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+  hold: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
 }
 
 const statusLabels: Record<string, string> = {
@@ -45,6 +46,7 @@ const statusLabels: Record<string, string> = {
   completed: 'Завършена',
   no_show: 'Неявил се',
   pending_payment: 'Чака капаро',
+  hold: 'Задържана',
 }
 
 function hoursRemaining(expiresAt: string): string {
@@ -121,6 +123,7 @@ export function ReservationTable() {
             <SelectItem value="cancelled">Отменена</SelectItem>
             <SelectItem value="no_show">Неявил се</SelectItem>
             <SelectItem value="pending_payment">Чака плащане</SelectItem>
+            <SelectItem value="hold">Задържана</SelectItem>
           </SelectContent>
         </Select>
         <Input type="date" value={fromDate} onChange={e => { setFromDate(e.target.value); setPage(1) }} className="w-40" placeholder="От дата" />

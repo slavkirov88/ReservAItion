@@ -1,0 +1,64 @@
+import { NextResponse } from 'next/server'
+import { requireTenant } from '@/lib/hub/db'
+import { addDays, nightsBetween, overlaps, todayInSofia } from '@/lib/hub/dates'
+import { depositMessage, holdExpiresAt } from '@/lib/hub/holds'
+import { loadOccupancy } from '@/lib/hub/occupancy-store'
+import { parseReservationBody } from '@/lib/hub/reservation-body'
+import { sendTelegram } from '@/lib/lead-notify'
+
+export async function POST(request: Request) {
+  const ctx = await requireTenant()
+  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  let raw: unknown
+  try { raw = await request.json() } catch { return NextResponse.json({ error: 'Невалиден JSON' }, { status: 400 }) }
+  const parsed = parseReservationBody(raw)
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+  const b = parsed.value
+
+  const { data: property } = await ctx.db.from('properties').select('id, name').eq('id', b.propertyId).single()
+  if (!property) return NextResponse.json({ error: 'Имотът не е намерен' }, { status: 404 })
+
+  // Същата заетост като в iCal каналите. loadOccupancy сам гледа 400 дни назад по check_in_date (максималният престой е 365 нощи)
+  // спрямо `from`, затова from = checkIn - 1 хваща и по-ранно започнал престой, който още застъпва новия.
+  let clash
+  try {
+    clash = (await loadOccupancy(ctx.db, property.id, addDays(b.checkIn, -1)))
+      .find(i => overlaps(i, { start: b.checkIn, end: b.checkOut }))
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Грешка при проверка на заетостта' }, { status: 500 })
+  }
+  if (clash) return NextResponse.json({ error: `Датите се застъпват с: ${clash.source} (${clash.label}) ${clash.start} до ${clash.end}` }, { status: 409 })
+
+  const isHold = b.mode === 'hold'
+  // hold изисква hold_expires_at (constraint reservations_hold_needs_expiry); confirmed - null.
+  const expires = isHold ? holdExpiresAt(new Date()) : null
+  const { data: res, error } = await ctx.db.from('reservations').insert({
+    tenant_id: ctx.tenantId, property_id: property.id,
+    guest_name: b.guestName, guest_phone: b.guestPhone,
+    check_in_date: b.checkIn, check_out_date: b.checkOut,
+    status: isHold ? 'hold' : 'confirmed', channel: 'manual',
+    adults: b.adults, children: b.children, guests_count: b.adults + b.children,
+    cot: b.cot, extra_towels: b.extraTowels, extra_sheets: b.extraSheets, cleaner_note: b.cleanerNote || null,
+    deposit_amount: b.depositAmount ?? null, hold_expires_at: expires,
+  }).select('id').single()
+  if (error || !res) return NextResponse.json({ error: error?.message ?? 'Неуспешен запис' }, { status: 500 })
+
+  const t = ctx.tenant
+  const message = isHold && expires
+    ? depositMessage({
+        guestName: b.guestName, property: property.name, checkIn: b.checkIn, checkOut: b.checkOut,
+        amount: b.depositAmount ?? null, iban: t.bank_iban ?? '(добави IBAN в профила)', bankName: t.bank_name ?? '',
+        company: t.company_name ?? t.business_name, expiresAt: expires,
+      })
+    : null
+
+  const near = nightsBetween(todayInSofia(), b.checkIn) <= 14
+  try {
+    await sendTelegram(isHold ? 'Задържана резервация (24 ч)' : 'Нова потвърдена резервация', {
+      Имот: String(property.name), Гост: b.guestName, Дати: `${b.checkIn} до ${b.checkOut}`,
+      ...(near ? { Действие: 'Дати наближават: натисни „Import now" в Booking и „Refresh" в Airbnb за този имот.' } : {}),
+    })
+  } catch { /* известието не бива да проваля вече записаната резервация */ }
+  return NextResponse.json({ id: res.id, message }, { status: 201 })
+}
