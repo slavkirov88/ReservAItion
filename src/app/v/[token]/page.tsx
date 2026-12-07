@@ -87,7 +87,7 @@ export default async function SharedPage({ params, searchParams }: {
         <section key={p.id} className="rounded-lg border p-3">
           <h2 className="font-semibold">{names.get(p.id)}</h2>
           {p.rows.length === 0 && <p className="text-sm text-gray-400">Свободен през следващите 90 дни</p>}
-          <ul className="text-sm">{p.rows.map(r => <li key={`${r.start}_${r.end}`}>{r.start} до {r.end}: заето</li>)}</ul>
+          <ul className="text-sm">{p.rows.map((r, index) => <li key={`${index}_${r.start}_${r.end}`}>{r.start} до {r.end}: заето</li>)}</ul>
         </section>
       ))}
     </main>

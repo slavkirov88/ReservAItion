@@ -34,13 +34,15 @@ export function CalendarGrid({ from, days, properties, items, onFree, onItem }: 
               <tr key={p.id}>
                 <td className="sticky left-0 z-10 whitespace-nowrap bg-background p-1 pr-3 font-medium">{p.name}</td>
                 {list.map(d => {
-                  const item = (items[p.id] ?? []).find(i => d >= i.start && d < i.end)
+                  const covering = (items[p.id] ?? []).filter(i => d >= i.start && d < i.end)
+                  const item = covering[0]
+                  const overlap = covering.length > 1
                   return (
                     <td key={d} className="p-0">
                       <button
                         type="button"
-                        title={item ? `${item.label} (${item.start} до ${item.end})` : `Свободно ${d}`}
-                        className={`h-7 w-full border border-background ${item ? COLOR[item.source] : 'bg-muted hover:bg-accent'}`}
+                        title={item ? covering.map(i => `${i.label} (${i.start} до ${i.end})`).join(' + ') + (overlap ? ' - застъпване!' : '') : `Свободно ${d}`}
+                        className={`h-7 w-full border border-background ${item ? COLOR[item.source] : 'bg-muted hover:bg-accent'}${overlap ? ' ring-2 ring-inset ring-red-600' : ''}`}
                         onClick={() => item ? onItem(p.id, item) : onFree(p.id, d)}
                       />
                     </td>

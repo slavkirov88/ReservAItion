@@ -12,15 +12,19 @@ function Form() {
   const [props, setProps] = useState<{ id: string; name: string }[]>([])
   const [msg, setMsg] = useState('')
   const [text, setText] = useState('')
+  const [propertyId, setPropertyId] = useState(sp.get('property') ?? '')
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
     fetch('/api/hub/properties').then(r => r.json()).then(d => setProps(d.properties ?? [])).catch(() => setMsg('Неуспешно зареждане на имотите'))
   }, [])
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const form = e.currentTarget
-    const f = new FormData(form)
+    if (busy) return
+    const f = new FormData(e.currentTarget)
     const num = (k: string) => Number(f.get(k) || 0)
+    setBusy(true)
+    try {
     const r = await fetch('/api/hub/reservations', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -34,6 +38,7 @@ function Form() {
     if (!r.ok) { setMsg(await errorOf(r)); setText(''); return }
     const d = await r.json()
     setMsg('Записано. Датите са блокирани.'); setText(d.message ?? '')
+    } catch { setMsg('Неуспешна заявка'); setText('') } finally { setBusy(false) }
   }
 
   return (
@@ -42,7 +47,7 @@ function Form() {
       <h1 className="text-2xl font-bold">Нова резервация</h1>
       <form onSubmit={submit} className="grid max-w-xl grid-cols-2 gap-2 text-sm">
         <label className="col-span-2">Имот
-          <select name="propertyId" defaultValue={sp.get('property') ?? ''} required className="w-full border bg-background p-1">
+          <select name="propertyId" value={propertyId} onChange={e => setPropertyId(e.target.value)} required className="w-full border bg-background p-1">
             <option value="" disabled>избери</option>{props.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
@@ -60,7 +65,7 @@ function Form() {
           <select name="mode" className="w-full border bg-background p-1"><option value="hold">Задръж за 24 часа</option><option value="confirmed">Потвърдена веднага</option></select>
         </label>
         <label className="col-span-2">Бележка за чистачката<input name="note" className="w-full border bg-background p-1" /></label>
-        <button className="col-span-2 rounded bg-primary p-2 text-primary-foreground">Запази</button>
+        <button disabled={busy} className="col-span-2 rounded bg-primary p-2 text-primary-foreground disabled:opacity-50">Запази</button>
       </form>
       {msg && <p className="text-sm">{msg}</p>}
       {text && (

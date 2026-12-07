@@ -17,6 +17,7 @@ export default function PropertiesPage() {
   const [sel, setSel] = useState<{ propertyId: string; item: OccupancyItem } | null>(null)
   const [msg, setMsg] = useState('')
   const [loadError, setLoadError] = useState('')
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -27,7 +28,7 @@ export default function PropertiesPage() {
       })
       .catch(() => { if (!cancelled) setLoadError('Неуспешно зареждане на календара') })
     return () => { cancelled = true }
-  }, [])
+  }, [version])
 
   async function saveGuests(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -40,7 +41,7 @@ export default function PropertiesPage() {
         extraTowels: Number(f.get('towels') || 0), extraSheets: Number(f.get('sheets') || 0), note: String(f.get('note') || ''),
       }),
     })
-    if (r.ok) { setMsg('Запазено'); setSel(null) } else setMsg(await errorOf(r))
+    if (r.ok) { setMsg('Запазено'); setSel(null); setVersion(v => v + 1) } else setMsg(await errorOf(r))
   }
 
   async function addCleaning(e: React.FormEvent<HTMLFormElement>) {
@@ -50,7 +51,7 @@ export default function PropertiesPage() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ propertyId: f.get('propertyId'), date: f.get('date'), time: f.get('time') || null, note: String(f.get('note') || '') }),
     })
-    setMsg(r.ok ? 'Почистването е добавено' : await errorOf(r))
+    if (r.ok) { setMsg('Почистването е добавено'); setVersion(v => v + 1) } else setMsg(await errorOf(r))
   }
 
   if (!data) return <div><PropertiesNav />{loadError ? <p className="text-sm text-red-600">{loadError}</p> : <p>Зареждане...</p>}</div>
@@ -71,7 +72,7 @@ export default function PropertiesPage() {
         <div className="rounded border p-3 text-sm">
           <p className="font-medium">{sel.item.label}: {sel.item.start} до {sel.item.end}</p>
           {isExternal ? (
-            <form onSubmit={saveGuests} className="mt-2 grid max-w-md grid-cols-2 gap-2">
+            <form key={sel.item.refId} onSubmit={saveGuests} className="mt-2 grid max-w-md grid-cols-2 gap-2">
               <label>Възрастни<input name="adults" type="number" min={1} max={30} required className="w-full border bg-background p-1" /></label>
               <label>Деца<input name="children" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
               <label>Допълнителни кърпи<input name="towels" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
