@@ -96,17 +96,41 @@ ALTER TABLE reservations ADD CONSTRAINT reservations_status_check
 ALTER TABLE blocked_dates
   ADD COLUMN IF NOT EXISTS property_id uuid REFERENCES properties(id) ON DELETE CASCADE;
 
+-- Задържане без срок е забранено (cron-ът би го освободил тихо или никога)
+ALTER TABLE reservations DROP CONSTRAINT IF EXISTS reservations_hold_needs_expiry;
+ALTER TABLE reservations ADD CONSTRAINT reservations_hold_needs_expiry
+  CHECK (status <> 'hold' OR hold_expires_at IS NOT NULL);
+
 -- Grants + RLS (виж supabase/TEMPLATE-new-table.sql). Без anon.
+-- plain_tables: само tenant_id; property_tables: още и property_id трябва да е от същия наемател.
 DO $$
-DECLARE t text;
+DECLARE
+  t text;
+  plain_tables text[] := ARRAY['properties','hub_links','hub_alerts'];
+  property_tables text[] := ARRAY['channel_links','external_blocks','cleaning_tasks'];
 BEGIN
-  FOREACH t IN ARRAY ARRAY['properties','channel_links','external_blocks','cleaning_tasks','hub_links','hub_alerts']
+  FOREACH t IN ARRAY plain_tables || property_tables
   LOOP
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO service_role', t);
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS "%1$s_owner_all" ON %1$I', t);
+  END LOOP;
+
+  FOREACH t IN ARRAY plain_tables
+  LOOP
     EXECUTE format($p$CREATE POLICY "%1$s_owner_all" ON %1$I FOR ALL USING (
       tenant_id IN (SELECT id FROM tenants WHERE owner_id = auth.uid())
+    )$p$, t);
+  END LOOP;
+
+  FOREACH t IN ARRAY property_tables
+  LOOP
+    EXECUTE format($p$CREATE POLICY "%1$s_owner_all" ON %1$I FOR ALL USING (
+      tenant_id IN (SELECT id FROM tenants WHERE owner_id = auth.uid())
+    ) WITH CHECK (
+      tenant_id IN (SELECT id FROM tenants WHERE owner_id = auth.uid())
+      AND property_id IN (SELECT id FROM properties WHERE tenant_id = %1$I.tenant_id)
     )$p$, t);
   END LOOP;
 END $$;
