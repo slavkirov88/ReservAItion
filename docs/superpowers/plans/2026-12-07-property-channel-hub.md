@@ -1572,6 +1572,8 @@ if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
 ### Task 14: Имоти и канални линкове
 
+**ЗАДЪЛЖИТЕЛНО: маршрутът за канални линкове валидира всеки URL с `isAllowedFeedUrl` (`src/lib/hub/feed-url.ts`) преди запис и връща 400 при отказ.**
+
 **Files:** Create `src/app/api/hub/properties/route.ts`, `src/app/api/hub/properties/[id]/links/route.ts`
 
 - [ ] **Step 1: `properties/route.ts`**

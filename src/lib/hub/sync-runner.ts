@@ -3,15 +3,53 @@ import { sendTelegram } from '../lead-notify'
 import { todayInSofia } from './dates'
 import { findConflicts, conflictMessage } from './conflicts'
 import { loadOccupancy } from './occupancy-store'
+import { isAllowedFeedUrl, MAX_FEED_BYTES } from './feed-url'
 import { syncLink, type LinkRow, type SyncDeps } from './sync'
+
+const MAX_REDIRECTS = 3
+
+async function readCapped(res: Response): Promise<string> {
+  const declared = Number(res.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > MAX_FEED_BYTES) throw new Error('календарът е твърде голям')
+  if (!res.body) return ''
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > MAX_FEED_BYTES) {
+      await reader.cancel().catch(() => {})
+      throw new Error('календарът е твърде голям')
+    }
+    chunks.push(value)
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks))
+}
+
+async function fetchFeed(url: string): Promise<string> {
+  const signal = AbortSignal.timeout(10_000)
+  let current = url
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!isAllowedFeedUrl(current)) throw new Error('адресът на календара не е разрешен')
+    const res = await fetch(current, { signal, cache: 'no-store', redirect: 'manual', headers: { 'User-Agent': 'ReservAItion-Hub/1.0' } })
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location')
+      await res.body?.cancel().catch(() => {})
+      if (!loc) throw new Error('пренасочване без адрес')
+      try { current = new URL(loc, current).toString() } catch { throw new Error('невалидно пренасочване') }
+      continue
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return readCapped(res)
+  }
+  throw new Error('твърде много пренасочвания')
+}
 
 function depsFor(db: SupabaseClient, tenantId: string, propertyName: string): SyncDeps {
   return {
-    async fetchText(url) {
-      const res = await fetch(url, { signal: AbortSignal.timeout(10_000), cache: 'no-store', headers: { 'User-Agent': 'ReservAItion-Hub/1.0' } })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      return res.text()
-    },
+    fetchText: fetchFeed,
     async loadBlocks(link) {
       const { data, error } = await db.from('external_blocks')
         .select('uid, start_date, end_date, removed_at')
