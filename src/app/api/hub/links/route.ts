@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireTenant } from '@/lib/hub/db'
+import { isUuid } from '@/lib/hub/ids'
 import { parseLinkBody } from '@/lib/hub/hub-bodies'
 
 export async function GET() {
@@ -40,7 +41,7 @@ export async function DELETE(request: Request) {
   const ctx = await requireTenant()
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const id = new URL(request.url).searchParams.get('id')
-  if (!id) return NextResponse.json({ error: 'Липсва id' }, { status: 400 })
+  if (!isUuid(id)) return NextResponse.json({ error: 'Невалиден идентификатор' }, { status: 400 })
   const { data, error } = await ctx.db.from('hub_links').delete().eq('id', id).select('id')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!data?.length) return NextResponse.json({ error: 'Не е намерено' }, { status: 404 })

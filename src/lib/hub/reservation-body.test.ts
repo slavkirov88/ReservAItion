@@ -1,7 +1,7 @@
 import { parseReservationBody } from './reservation-body'
 
 const base = {
-  propertyId: 'p1', checkIn: '2027-06-10', checkOut: '2027-06-14',
+  propertyId: '123e4567-e89b-42d3-a456-426614174000', checkIn: '2027-06-10', checkOut: '2027-06-14',
   guestName: 'Иван', guestPhone: '0888123456', adults: 2,
 }
 
@@ -53,5 +53,24 @@ describe('parseReservationBody', () => {
 
   it('отхвърля непознат mode', () => {
     expect(parseReservationBody({ ...base, mode: 'paid' }).ok).toBe(false)
+  })
+})
+
+describe('parseReservationBody: минали дати и id', () => {
+  const today = '2027-06-10'
+  const past = { ...base, checkIn: '2027-06-01', checkOut: '2027-06-05' }
+  it('отхвърля задържане за минала дата', () => {
+    const r = parseReservationBody({ ...past, mode: 'hold' }, today)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.error).toBe('Задържане за минала дата не е позволено')
+  })
+  it('приема потвърдена резервация в миналото', () => {
+    expect(parseReservationBody({ ...past, mode: 'confirmed' }, today).ok).toBe(true)
+  })
+  it('приема задържане с пристигане днес', () => {
+    expect(parseReservationBody({ ...base, mode: 'hold' }, today).ok).toBe(true)
+  })
+  it('отхвърля propertyId, който не е UUID', () => {
+    expect(parseReservationBody({ ...base, propertyId: 'p1' }, today).ok).toBe(false)
   })
 })

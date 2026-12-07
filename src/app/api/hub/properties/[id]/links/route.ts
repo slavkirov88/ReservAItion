@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { requireTenant } from '@/lib/hub/db'
+import { isUuid } from '@/lib/hub/ids'
 import { LINK_CHANNELS, parseLinksBody } from '@/lib/hub/links-body'
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireTenant()
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: 'Невалиден идентификатор' }, { status: 400 })
   const raw = await request.json().catch(() => null)
   // Всички адреси се валидират (SSRF защита) преди каквото и да е записване.
   const parsed = parseLinksBody(raw)

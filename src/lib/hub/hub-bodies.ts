@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { fromMs, toMs } from './dates'
+import { isUuid } from './ids'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -8,6 +9,8 @@ function isRealDate(day: string): boolean {
   const ms = toMs(day)
   return Number.isFinite(ms) && fromMs(ms) === day
 }
+
+const uuid = z.string().refine(isUuid, 'Невалиден идентификатор')
 
 const guestInfoSchema = z.object({
   adults: z.number().int().min(1).max(30),
@@ -19,17 +22,16 @@ const guestInfoSchema = z.object({
 })
 
 const cleaningTaskSchema = z.object({
-  propertyId: z.string().min(1),
+  propertyId: uuid,
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, 'Невалидна дата'),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
   note: z.string().max(500).default(''),
-  reservationId: z.string().nullable().optional(),
 })
 
 const linkSchema = z.object({
   kind: z.enum(['cleaner', 'owner']),
   label: z.string().max(100).default(''),
-  propertyIds: z.array(z.string().min(1)).max(200).default([]),
+  propertyIds: z.array(uuid).max(200).default([]),
   groupLabel: z.string().max(100).nullable().optional(),
 })
 

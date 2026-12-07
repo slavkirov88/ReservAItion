@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireTenant } from '@/lib/hub/db'
+import { isUuid } from '@/lib/hub/ids'
 import { parseCleaningTaskBody } from '@/lib/hub/hub-bodies'
 
 export async function POST(request: Request) {
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
 
   const { data, error } = await ctx.db.from('cleaning_tasks').insert({
     tenant_id: ctx.tenantId, property_id: b.propertyId, task_date: b.date,
-    task_time: b.time ?? null, note: b.note, reservation_id: b.reservationId ?? null,
+    task_time: b.time ?? null, note: b.note,
   }).select('id').single()
   if (error || !data) return NextResponse.json({ error: error?.message ?? 'Неуспешен запис' }, { status: 500 })
   return NextResponse.json({ id: data.id }, { status: 201 })
@@ -29,7 +30,7 @@ export async function DELETE(request: Request) {
   const ctx = await requireTenant()
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const id = new URL(request.url).searchParams.get('id')
-  if (!id) return NextResponse.json({ error: 'Липсва id' }, { status: 400 })
+  if (!isUuid(id)) return NextResponse.json({ error: 'Невалиден идентификатор' }, { status: 400 })
   const { data, error } = await ctx.db.from('cleaning_tasks').delete().eq('id', id).select('id')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!data?.length) return NextResponse.json({ error: 'Не е намерено' }, { status: 404 })

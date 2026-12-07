@@ -16,7 +16,8 @@ describe('parseGuestInfoBody', () => {
 })
 
 describe('parseCleaningTaskBody', () => {
-  const base = { propertyId: 'p1', date: '2027-06-10' }
+  const PID = '123e4567-e89b-42d3-a456-426614174000'
+  const base = { propertyId: PID, date: '2027-06-10' }
   it('приема валидно тяло', () => {
     const r = parseCleaningTaskBody({ ...base, time: '09:30' })
     expect(r.ok).toBe(true)
@@ -36,6 +37,12 @@ describe('parseCleaningTaskBody', () => {
     expect(parseCleaningTaskBody({ ...base, time: '12:60' }).ok).toBe(false)
     expect(parseCleaningTaskBody({ ...base, time: '9:30' }).ok).toBe(false)
     expect(parseCleaningTaskBody({ ...base, time: '23:59' }).ok).toBe(true)
+  })
+  it('отхвърля propertyId, който не е UUID, и не пази reservationId', () => {
+    expect(parseCleaningTaskBody({ ...base, propertyId: 'p1' }).ok).toBe(false)
+    const r = parseCleaningTaskBody({ ...base, reservationId: 'x' })
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.value).not.toHaveProperty('reservationId')
   })
   it('отхвърля дълга бележка и липсващ имот', () => {
     expect(parseCleaningTaskBody({ ...base, note: 'x'.repeat(501) }).ok).toBe(false)
@@ -57,8 +64,9 @@ describe('parseLinkBody', () => {
     expect(parseLinkBody({ kind: 'owner', label: 'x'.repeat(101) }).ok).toBe(false)
     expect(parseLinkBody({ kind: 'owner', groupLabel: 'x'.repeat(101) }).ok).toBe(false)
     expect(parseLinkBody({ kind: 'owner', label: 'x'.repeat(100) }).ok).toBe(true)
-    const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`)
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`)
     expect(parseLinkBody({ kind: 'owner', propertyIds: ids(200) }).ok).toBe(true)
     expect(parseLinkBody({ kind: 'owner', propertyIds: ids(201) }).ok).toBe(false)
+    expect(parseLinkBody({ kind: 'owner', propertyIds: ['p1'] }).ok).toBe(false)
   })
 })

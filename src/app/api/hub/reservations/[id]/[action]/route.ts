@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { requireTenant } from '@/lib/hub/db'
+import { isUuid } from '@/lib/hub/ids'
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string; action: string }> }) {
   const ctx = await requireTenant()
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { id, action } = await params
   if (action !== 'paid' && action !== 'release') return NextResponse.json({ error: 'Unknown action' }, { status: 404 })
+  if (!isUuid(id)) return NextResponse.json({ error: 'Невалиден идентификатор' }, { status: 400 })
 
   let patch: Record<string, unknown>
   if (action === 'paid') {

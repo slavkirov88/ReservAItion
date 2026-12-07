@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { requireTenant } from '@/lib/hub/db'
+import { isUuid } from '@/lib/hub/ids'
 import { parseGuestInfoBody } from '@/lib/hub/hub-bodies'
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireTenant()
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: 'Невалиден идентификатор' }, { status: 400 })
 
   let raw: unknown
   try { raw = await request.json() } catch { return NextResponse.json({ error: 'Невалиден JSON' }, { status: 400 }) }

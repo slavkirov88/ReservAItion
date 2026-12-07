@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { fromMs, nightsBetween, toMs } from './dates'
+import { fromMs, nightsBetween, toMs, todayInSofia } from './dates'
+import { isUuid } from './ids'
 
 export const MAX_STAY_NIGHTS = 365
 
@@ -12,7 +13,7 @@ function isRealDate(day: string): boolean {
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, 'Невалидна дата')
 
 const schema = z.object({
-  propertyId: z.string().min(1),
+  propertyId: z.string().refine(isUuid, 'Невалиден идентификатор'),
   checkIn: day, checkOut: day,
   guestName: z.string().trim().min(1),
   guestPhone: z.string().trim().min(5),
@@ -29,7 +30,7 @@ const schema = z.object({
 export type ReservationBody = z.infer<typeof schema>
 
 /** Валидира тялото на POST /reservations: формат, реални дати, напускане след пристигане, престой до 365 нощувки. */
-export function parseReservationBody(body: unknown): { ok: true; value: ReservationBody } | { ok: false; error: string } {
+export function parseReservationBody(body: unknown, today: string = todayInSofia()): { ok: true; value: ReservationBody } | { ok: false; error: string } {
   const parsed = schema.safeParse(body)
   if (!parsed.success) return { ok: false, error: 'Невалидно тяло на заявката' }
   const b = parsed.data
@@ -37,5 +38,6 @@ export function parseReservationBody(body: unknown): { ok: true; value: Reservat
   if (nightsBetween(b.checkIn, b.checkOut) > MAX_STAY_NIGHTS) {
     return { ok: false, error: `Престоят не може да е над ${MAX_STAY_NIGHTS} нощувки` }
   }
+  if (b.mode === 'hold' && b.checkIn < today) return { ok: false, error: 'Задържане за минала дата не е позволено' }
   return { ok: true, value: b }
 }
