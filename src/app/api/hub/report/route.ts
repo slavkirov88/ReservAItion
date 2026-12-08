@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireTenant } from '@/lib/hub/db'
 import { addDays, nightsBetween, todayInSofia } from '@/lib/hub/dates'
 import { isRealDate } from '@/lib/hub/expense-body'
+import { isUuid } from '@/lib/hub/ids'
 import { buildCsv, summarize, type ExpenseDetailRow, type FinanceInput } from '@/lib/hub/finance'
 
 const MAX_RANGE_DAYS = 800
@@ -29,7 +30,16 @@ export async function GET(request: Request) {
   const { data: props, error: pErr } = await ctx.db.from('properties').select('id, name')
     .eq('tenant_id', ctx.tenantId).eq('active', true).order('name')
   if (pErr) return NextResponse.json({ error: pErr.message }, { status: 500 })
-  const properties = (props ?? []).map(p => ({ id: String(p.id), name: String(p.name) }))
+  const allProperties = (props ?? []).map(p => ({ id: String(p.id), name: String(p.name) }))
+  // по желание: ?properties=id1,id2 ограничава отчета до избрани имоти (само на този наемател)
+  const requested = (url.searchParams.get('properties') || '').split(',').map(s => s.trim()).filter(Boolean)
+  if (requested.some(id => !isUuid(id)) || requested.length > 100) {
+    return NextResponse.json({ error: 'Невалиден списък с имоти' }, { status: 400 })
+  }
+  const properties = requested.length > 0 ? allProperties.filter(p => requested.includes(p.id)) : allProperties
+  if (requested.length > 0 && properties.length === 0) {
+    return NextResponse.json({ error: 'Не са намерени избраните имоти' }, { status: 404 })
+  }
   const ids = properties.map(p => p.id)
 
   const empty = { data: [] as Record<string, unknown>[], error: null }
