@@ -6,6 +6,8 @@ import { summarize, type FinanceInput, type FinanceSummary } from './finance'
 export const RESERVATION_COLUMNS = 'property_id, status, check_in_date, check_out_date, total_amount, paid_amount'
 export const BLOCK_COLUMNS = 'property_id, channel, start_date, end_date, total_amount, paid_amount, removed_at'
 export const EXPENSE_COLUMNS = 'property_id, expense_date, category, amount'
+// Само id и процент. НИКОГА owner_name или property_notes.
+export const PROPERTY_FEE_COLUMNS = 'id, management_fee_pct'
 
 /** Парите се показват само на линк за собственик; чистачката не вижда никакви суми. */
 export function linkShowsMoney(kind: unknown): boolean {
@@ -37,6 +39,10 @@ export function mapExpenses(rows: Row[]): FinanceInput['expenses'] {
   }))
 }
 
+export function mapFeePcts(rows: Row[]): Map<string, number | null> {
+  return new Map(rows.map(r => [String(r.id), numOrNull(r.management_fee_pct)]))
+}
+
 /** Година и месец на днешната дата: [от, до) с изключителен край. */
 export function ownerPeriods(today: string): { year: { from: string; to: string }; month: { from: string; to: string } } {
   const y = Number(today.slice(0, 4))
@@ -53,7 +59,7 @@ const LOOKBACK_DAYS = 60
  * Вика се само с id-та на имоти, вече филтрирани по tenant_id.
  */
 export async function loadFinanceInput(
-  db: SupabaseClient, tenantId: string, properties: { id: string; name: string }[], from: string, to: string,
+  db: SupabaseClient, tenantId: string, properties: { id: string; name: string; feePct?: number | null }[], from: string, to: string,
 ): Promise<FinanceInput> {
   const ids = properties.map(p => p.id)
   if (ids.length === 0) return { from, to, properties, reservations: [], blocks: [], expenses: [] }
@@ -82,9 +88,17 @@ export async function loadOwnerFinance(
   db: SupabaseClient, tenantId: string, properties: { id: string; name: string }[], today: string,
 ): Promise<{ year: FinanceSummary; month: FinanceSummary }> {
   const p = ownerPeriods(today)
+  let withFee: { id: string; name: string; feePct?: number | null }[] = properties
+  if (properties.length > 0) {
+    const { data, error } = await db.from('properties').select(PROPERTY_FEE_COLUMNS)
+      .eq('tenant_id', tenantId).in('id', properties.map(x => x.id))
+    if (error) throw new Error(error.message)
+    const fees = mapFeePcts((data ?? []) as Row[])
+    withFee = properties.map(x => ({ ...x, feePct: fees.get(x.id) ?? null }))
+  }
   const [year, month] = await Promise.all([
-    loadFinanceInput(db, tenantId, properties, p.year.from, p.year.to),
-    loadFinanceInput(db, tenantId, properties, p.month.from, p.month.to),
+    loadFinanceInput(db, tenantId, withFee, p.year.from, p.year.to),
+    loadFinanceInput(db, tenantId, withFee, p.month.from, p.month.to),
   ])
   return { year: summarize(year), month: summarize(month) }
 }

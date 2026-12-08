@@ -48,7 +48,7 @@ export default function ReportPage() {
 
   function preset(f: string, t: string) { setFrom(f); setTo(t) }
 
-  const row = (key: string, name: string, f: FinanceTotals, bold = false) => (
+  const row = (key: string, name: string, f: FinanceTotals, bold = false, pct?: { feePct: number | null; feeMissing: boolean }) => (
     <tr key={key} className={`border-b ${bold ? 'font-semibold' : ''}`}>
       <td className="p-1">{name}</td>
       <td className="p-1 text-right">{f.nights}</td>
@@ -59,6 +59,10 @@ export default function ReportPage() {
       <td className="p-1 text-right">{eur(f.expensesTotal)}</td>
       <td className={`p-1 text-right ${f.profit < 0 ? 'text-red-600' : ''}`}>{eur(f.profit)}</td>
       <td className="p-1 text-right">{f.occupancyPct.toFixed(1)}%</td>
+      <td className={`p-1 text-right ${f.netRevenue < 0 ? 'text-red-600' : ''}`}>{eur(f.netRevenue)}</td>
+      <td className={`p-1 text-right ${pct?.feeMissing ? 'text-amber-600' : ''}`}>{pct ? (pct.feeMissing ? 'няма процент' : `${pct.feePct}%`) : ''}</td>
+      <td className="p-1 text-right">{eur(f.managementFee)}</td>
+      <td className="p-1 text-right">{eur(f.ownerPayout)}</td>
     </tr>
   )
 
@@ -102,14 +106,19 @@ export default function ReportPage() {
                   <th className="p-1">Имот</th><th className="p-1 text-right">Нощувки</th><th className="p-1 text-right">Приход</th>
                   <th className="p-1 text-right">Платено</th><th className="p-1 text-right">Остава</th><th className="p-1 text-right">Без цена</th>
                   <th className="p-1 text-right">Разходи</th><th className="p-1 text-right">Печалба</th><th className="p-1 text-right">Заетост %</th>
+                  <th className="p-1 text-right">Чист приход</th><th className="p-1 text-right">Процент</th>
+                  <th className="p-1 text-right">Твой дял</th><th className="p-1 text-right">На собственика</th>
                 </tr>
               </thead>
               <tbody>
-                {data.properties.map(p => row(p.propertyId, p.name, p))}
+                {data.properties.map(p => row(p.propertyId, p.name, p, false, p))}
                 {row('total', 'Общо', data.totals, true)}
               </tbody>
             </table>
           </div>
+          {data.totals.feeMissingCount > 0 && (
+            <p className="text-sm text-amber-600">За {data.totals.feeMissingCount} имота няма процент. Задай го в Имоти и линкове.</p>
+          )}
 
           <section className="max-w-sm text-sm">
             <h2 className="mb-1 font-semibold">Разходи по категория</h2>

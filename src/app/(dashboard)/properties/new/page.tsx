@@ -1,7 +1,9 @@
 'use client'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
+import { nightsBetween } from '@/lib/hub/dates'
+import { suggestTotal } from '@/lib/hub/pricing'
 
 async function errorOf(r: Response): Promise<string> {
   try { return (await r.json()).error ?? `Грешка ${r.status}` } catch { return `Грешка ${r.status}` }
@@ -9,16 +11,32 @@ async function errorOf(r: Response): Promise<string> {
 
 function Form() {
   const sp = useSearchParams()
-  const [props, setProps] = useState<{ id: string; name: string }[]>([])
+  const [props, setProps] = useState<{ id: string; name: string; nightlyRate: number | null; weekendRate: number | null; cleaningFee: number | null; minStay: number | null }[]>([])
   const [msg, setMsg] = useState('')
   const [text, setText] = useState('')
   const [propertyId, setPropertyId] = useState(sp.get('property') ?? '')
   const [busy, setBusy] = useState(false)
   const [total, setTotal] = useState('')
   const [paid, setPaid] = useState('')
+  const [checkIn, setCheckIn] = useState(sp.get('date') ?? '')
+  const [checkOut, setCheckOut] = useState('')
+  const [totalTouched, setTotalTouched] = useState(false)
   useEffect(() => {
     fetch('/api/hub/properties').then(r => r.json()).then(d => setProps(d.properties ?? [])).catch(() => setMsg('Неуспешно зареждане на имотите'))
   }, [])
+
+  const prop = props.find(p => p.id === propertyId)
+  const suggestion = useMemo(
+    () => prop && checkIn && checkOut
+      ? suggestTotal({ nightlyRate: prop.nightlyRate, weekendRate: prop.weekendRate, cleaningFee: prop.cleaningFee, checkIn, checkOut })
+      : null,
+    [prop, checkIn, checkOut],
+  )
+  useEffect(() => {
+    if (!totalTouched) setTotal(suggestion ? suggestion.total.toFixed(2) : '')
+  }, [suggestion, totalTouched])
+  const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0
+  const shortStay = prop?.minStay != null && nights > 0 && nights < prop.minStay
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -54,8 +72,8 @@ function Form() {
             <option value="" disabled>избери</option>{props.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <label>Пристигане<input name="checkIn" type="date" defaultValue={sp.get('date') ?? ''} required className="w-full border bg-background p-1" /></label>
-        <label>Напускане<input name="checkOut" type="date" required className="w-full border bg-background p-1" /></label>
+        <label>Пристигане<input name="checkIn" type="date" value={checkIn} onChange={e => setCheckIn(e.target.value)} required className="w-full border bg-background p-1" /></label>
+        <label>Напускане<input name="checkOut" type="date" value={checkOut} onChange={e => setCheckOut(e.target.value)} required className="w-full border bg-background p-1" /></label>
         <label>Име<input name="guestName" required className="w-full border bg-background p-1" /></label>
         <label>Телефон<input name="guestPhone" required minLength={5} className="w-full border bg-background p-1" /></label>
         <label>Възрастни<input name="adults" type="number" min={1} max={30} defaultValue={2} required className="w-full border bg-background p-1" /></label>
@@ -64,7 +82,9 @@ function Form() {
         <label>Допълнителни чаршафи<input name="sheets" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
         <label className="col-span-2"><input name="cot" type="checkbox" /> Кошара</label>
         <label>Капаро (€)<input name="deposit" type="number" min={0} className="w-full border bg-background p-1" /></label>
-        <label>Обща сума (€)<input name="total" type="number" min={0} step="0.01" value={total} onChange={e => setTotal(e.target.value)} className="w-full border bg-background p-1" /></label>
+        <label>Обща сума (€)<input name="total" type="number" min={0} step="0.01" value={total} onChange={e => { setTotal(e.target.value); setTotalTouched(e.target.value !== '') }} className="w-full border bg-background p-1" /></label>
+        {!totalTouched && suggestion && <p className="col-span-2 text-xs text-muted-foreground">{suggestion.description}</p>}
+        {shortStay && <p className="col-span-2 text-amber-600">Престоят е по-кратък от минималния за имота ({nights} {nights === 1 ? 'нощувка' : 'нощувки'} вместо {prop?.minStay}). Можеш да запазиш въпреки това.</p>}
         <label>Платено (€)<input name="paid" type="number" min={0} step="0.01" value={paid} onChange={e => setPaid(e.target.value)} className="w-full border bg-background p-1" /></label>
         {total !== '' && (
           <p className="col-span-2 text-muted-foreground">Остава: {Math.max(0, Number(total) - Number(paid || 0)).toFixed(2)} €</p>

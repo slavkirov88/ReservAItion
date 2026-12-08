@@ -1,4 +1,4 @@
-import { BLOCK_COLUMNS, EXPENSE_COLUMNS, RESERVATION_COLUMNS, linkShowsMoney, mapBlocks, mapExpenses, mapReservations, ownerPeriods } from './finance-store'
+import { BLOCK_COLUMNS, EXPENSE_COLUMNS, PROPERTY_FEE_COLUMNS, RESERVATION_COLUMNS, linkShowsMoney, mapBlocks, mapExpenses, mapFeePcts, mapReservations, ownerPeriods } from './finance-store'
 
 describe('finance-store', () => {
   it('maps reservation rows and numeric strings', () => {
@@ -19,9 +19,17 @@ describe('finance-store', () => {
     expect(ownerPeriods('2026-03-15').month).toEqual({ from: '2026-03-01', to: '2026-04-01' })
   })
   it('selects never include PII columns', () => {
-    for (const cols of [RESERVATION_COLUMNS, BLOCK_COLUMNS, EXPENSE_COLUMNS]) {
+    for (const cols of [RESERVATION_COLUMNS, BLOCK_COLUMNS, EXPENSE_COLUMNS, PROPERTY_FEE_COLUMNS]) {
       expect(cols).not.toMatch(/guest|phone|note|email|info/i)
     }
+  })
+  it('fee columns are only id and percent, never owner name or notes', () => {
+    expect(PROPERTY_FEE_COLUMNS).toBe('id, management_fee_pct')
+  })
+  it('maps fee percents from numeric strings and keeps null', () => {
+    const m = mapFeePcts([{ id: 'a', management_fee_pct: '20.50' }, { id: 'b', management_fee_pct: null }])
+    expect(m.get('a')).toBe(20.5)
+    expect(m.get('b')).toBeNull()
   })
   it('only owner links show money; cleaner links never', () => {
     expect(linkShowsMoney('owner')).toBe(true)

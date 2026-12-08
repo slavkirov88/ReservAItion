@@ -27,10 +27,10 @@ export async function GET(request: Request) {
   }
   if (format !== 'json' && format !== 'csv') return NextResponse.json({ error: 'Невалиден формат (json или csv)' }, { status: 400 })
 
-  const { data: props, error: pErr } = await ctx.db.from('properties').select('id, name')
+  const { data: props, error: pErr } = await ctx.db.from('properties').select('id, name, management_fee_pct')
     .eq('tenant_id', ctx.tenantId).eq('active', true).order('name')
   if (pErr) return NextResponse.json({ error: pErr.message }, { status: 500 })
-  const allProperties = (props ?? []).map(p => ({ id: String(p.id), name: String(p.name) }))
+  const allProperties = (props ?? []).map(p => ({ id: String(p.id), name: String(p.name), feePct: numOrNull(p.management_fee_pct) }))
   // по желание: ?properties=id1,id2 ограничава отчета до избрани имоти (само на този наемател)
   const requested = (url.searchParams.get('properties') || '').split(',').map(s => s.trim()).filter(Boolean)
   if (requested.some(id => !isUuid(id)) || requested.length > 100) {

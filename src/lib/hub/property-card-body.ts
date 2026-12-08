@@ -1,0 +1,69 @@
+import { z } from 'zod'
+import { moneyNullable } from './money'
+
+const textOrNull = (max: number) =>
+  z.string().trim().max(max).transform(s => (s === '' ? null : s)).nullable().optional()
+
+const schema = z.object({
+  ownerName: textOrNull(200),
+  nightlyRate: moneyNullable,
+  weekendRate: moneyNullable,
+  cleaningFee: moneyNullable,
+  minStay: z.number().int().min(1).max(365).nullable().optional(),
+  managementFeePct: z
+    .number()
+    .finite()
+    .min(0)
+    .max(100)
+    .refine(n => Math.abs(Math.round(n * 100) - n * 100) < 1e-6, 'Най-много 2 знака след запетаята')
+    .nullable()
+    .optional(),
+  propertyNotes: textOrNull(5000),
+})
+
+/** Само подадените полета. Липсващо = не се променя, null = изчиства. */
+export type PropertyCardPatch = z.infer<typeof schema>
+
+export function parsePropertyCardBody(body: unknown): { ok: true; value: PropertyCardPatch } | { ok: false; error: string } {
+  const parsed = schema.safeParse(body)
+  if (!parsed.success) return { ok: false, error: 'Невалидно тяло на заявката' }
+  const value: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(parsed.data)) if (v !== undefined) value[k] = v
+  if (Object.keys(value).length === 0) return { ok: false, error: 'Няма полета за промяна' }
+  return { ok: true, value: value as PropertyCardPatch }
+}
+
+const COLUMNS: Record<keyof PropertyCardPatch, string> = {
+  ownerName: 'owner_name',
+  nightlyRate: 'nightly_rate',
+  weekendRate: 'weekend_rate',
+  cleaningFee: 'cleaning_fee',
+  minStay: 'min_stay',
+  managementFeePct: 'management_fee_pct',
+  propertyNotes: 'property_notes',
+}
+
+export function toDbColumns(patch: PropertyCardPatch): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(patch)) {
+    if (v !== undefined) out[COLUMNS[k as keyof PropertyCardPatch]] = v
+  }
+  return out
+}
+
+export const PROPERTY_CARD_SELECT = 'owner_name, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, property_notes'
+
+const numOrNull = (v: unknown): number | null => (v == null ? null : Number(v))
+
+/** DB ред -> camelCase поле за GET. */
+export function cardFromRow(r: Record<string, unknown>) {
+  return {
+    ownerName: r.owner_name == null ? null : String(r.owner_name),
+    nightlyRate: numOrNull(r.nightly_rate),
+    weekendRate: numOrNull(r.weekend_rate),
+    cleaningFee: numOrNull(r.cleaning_fee),
+    minStay: numOrNull(r.min_stay),
+    managementFeePct: numOrNull(r.management_fee_pct),
+    propertyNotes: r.property_notes == null ? null : String(r.property_notes),
+  }
+}

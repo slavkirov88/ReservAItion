@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
 import { addDays, todayInSofia } from '@/lib/hub/dates'
 import { EXPENSE_CATEGORIES, EXPENSE_LABELS, type ExpenseCategory } from '@/lib/hub/finance'
+import { splitEqualCents } from '@/lib/hub/expense-split'
 
 type Expense = { id: string; propertyId: string; date: string; category: string; amount: number; note: string }
 type Prop = { id: string; name: string }
@@ -26,6 +27,10 @@ export default function ExpensesPage() {
   const [busy, setBusy] = useState(false)
   const [version, setVersion] = useState(0)
   const seq = useRef(0)
+  const [split, setSplit] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const [category, setCategory] = useState<string>(EXPENSE_CATEGORIES[0])
+  const [amount, setAmount] = useState('')
 
   useEffect(() => {
     fetch('/api/hub/properties').then(r => r.json()).then(d => setProps(d.properties ?? [])).catch(() => setLoadError('Неуспешно зареждане на имотите'))
@@ -49,21 +54,41 @@ export default function ExpensesPage() {
 
   const names = new Map(props.map(p => [p.id, p.name]))
 
+  const totalCents = Math.round(Number(amount) * 100)
+  const parts = split && picked.length > 0 && Number.isFinite(totalCents) ? splitEqualCents(totalCents, picked.length) : []
+
+  function toggleSplit(on: boolean) {
+    setSplit(on)
+    setPicked([])
+    if (on) setCategory('cleaning')
+  }
+
   async function add(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (busy) return
     const form = e.currentTarget
     const f = new FormData(form)
+    if (split && picked.length === 0) { setMsg('Избери поне един имот'); return }
     setBusy(true); setMsg('')
     try {
-      const r = await fetch('/api/hub/expenses', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          propertyId: f.get('propertyId'), date: f.get('date'), category: f.get('category'),
-          amount: Number(f.get('amount')), note: String(f.get('note') || ''),
-        }),
-      })
-      if (r.ok) { setMsg('Разходът е добавен'); form.reset(); setVersion(v => v + 1) } else setMsg(await errorOf(r))
+      const r = split
+        ? await fetch('/api/hub/expenses/split', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            propertyIds: picked, date: f.get('date'), category, totalAmount: Number(amount), note: String(f.get('note') || ''),
+          }),
+        })
+        : await fetch('/api/hub/expenses', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            propertyId: f.get('propertyId'), date: f.get('date'), category,
+            amount: Number(amount), note: String(f.get('note') || ''),
+          }),
+        })
+      if (r.ok) {
+        setMsg(split ? `Разходът е разпределен между ${picked.length} имота` : 'Разходът е добавен')
+        ;(form.elements.namedItem('note') as HTMLInputElement).value = ''; setAmount(''); setPicked([]); setVersion(v => v + 1)
+      } else setMsg(await errorOf(r))
     } catch { setMsg('Грешка при връзката') } finally { setBusy(false) }
   }
 
@@ -83,20 +108,40 @@ export default function ExpensesPage() {
       <h1 className="text-2xl font-bold">Разходи</h1>
 
       <form onSubmit={add} className="grid max-w-xl grid-cols-2 gap-2 rounded border p-3 text-sm">
-        <label className="col-span-2">Имот
-          <select name="propertyId" required defaultValue="" className="w-full border bg-background p-1">
-            <option value="" disabled>избери</option>{props.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
+        <label className="col-span-2"><input type="checkbox" checked={split} onChange={e => toggleSplit(e.target.checked)} /> Раздели между няколко имота</label>
+        {split ? (
+          <fieldset className="col-span-2 space-y-1">
+            <legend className="mb-1">Имоти <button type="button" className="ml-2 underline" onClick={() => setPicked(props.map(p => p.id))}>Всички</button> <button type="button" className="ml-2 underline" onClick={() => setPicked([])}>Нито един</button></legend>
+            <div className="flex flex-wrap gap-3">
+              {props.map(p => (
+                <label key={p.id} className="flex items-center gap-1">
+                  <input type="checkbox" checked={picked.includes(p.id)} onChange={() => setPicked(cur => cur.includes(p.id) ? cur.filter(x => x !== p.id) : [...cur, p.id])} /> {p.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : (
+          <label className="col-span-2">Имот
+            <select name="propertyId" required defaultValue="" className="w-full border bg-background p-1">
+              <option value="" disabled>избери</option>{props.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+        )}
         <label>Дата<input name="date" type="date" defaultValue={todayInSofia()} required className="w-full border bg-background p-1" /></label>
         <label>Категория
-          <select name="category" required className="w-full border bg-background p-1">
+          <select name="category" required value={category} onChange={e => setCategory(e.target.value)} className="w-full border bg-background p-1">
             {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{EXPENSE_LABELS[c as ExpenseCategory]}</option>)}
           </select>
         </label>
-        <label>Сума (€)<input name="amount" type="number" min={0.01} step="0.01" required className="w-full border bg-background p-1" /></label>
+        <label>{split ? 'Обща сума (€)' : 'Сума (€)'}<input name="amount" type="number" min={0.01} step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} className="w-full border bg-background p-1" /></label>
         <label>Бележка<input name="note" maxLength={500} className="w-full border bg-background p-1" /></label>
-        <button disabled={busy} className="col-span-2 rounded bg-primary p-2 text-primary-foreground disabled:opacity-50">Добави разход</button>
+        {split && parts.length > 0 && (
+          <div className="col-span-2 text-muted-foreground">
+            <p>На имот:</p>
+            <ul>{picked.map((id, i) => <li key={id}>{names.get(id) ?? ''}: {eur(parts[i] / 100)}</li>)}</ul>
+          </div>
+        )}
+        <button disabled={busy} className="col-span-2 rounded bg-primary p-2 text-primary-foreground disabled:opacity-50">{split ? 'Разпредели разхода' : 'Добави разход'}</button>
       </form>
       {msg && <p className="text-sm">{msg}</p>}
 
