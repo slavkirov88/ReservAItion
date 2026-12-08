@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 export type ChannelLink = { channel: 'booking' | 'airbnb'; url: string; last_ok_at: string | null; fail_count: number; last_error: string | null }
 export type Prop = {
   id: string; name: string; group_label: string | null; ical_key: string; channel_links: ChannelLink[]
@@ -28,4 +30,10 @@ export async function sendJson(url: string, method: 'POST' | 'PUT' | 'PATCH', bo
   } catch {
     return 'Грешка при връзката'
   }
+}
+
+const noopSubscribe = () => () => {}
+/** window.location.origin без setState в ефект; на сървъра е празен низ. */
+export function useOrigin(): string {
+  return useSyncExternalStore(noopSubscribe, () => window.location.origin, () => '')
 }

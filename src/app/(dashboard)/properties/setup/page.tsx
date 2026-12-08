@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SeasonsCard } from '@/components/properties/setup/SeasonsCard'
 import { ShareLinksCard } from '@/components/properties/setup/ShareLinksCard'
-import { errorOf, sendJson, type Prop, type Season, type ShareLink } from '@/components/properties/setup/shared'
+import { errorOf, useOrigin, sendJson, type Prop, type Season, type ShareLink } from '@/components/properties/setup/shared'
 import { channelHealth, seasonsMissingRate, type ChannelHealth } from '@/lib/hub/setup-view'
 import { cn } from '@/lib/utils'
 
@@ -36,7 +36,7 @@ export default function SetupPage() {
   const [seasons, setSeasons] = useState<Season[]>([])
   const [loaded, setLoaded] = useState(false)
   const [version, setVersion] = useState(0)
-  const [origin, setOrigin] = useState('')
+  const origin = useOrigin()
   const [addOpen, setAddOpen] = useState(false)
   const [now, setNow] = useState(() => new Date())
 
@@ -56,7 +56,6 @@ export default function SetupPage() {
     return () => { cancelled = true }
   }, [version])
 
-  useEffect(() => { setOrigin(window.location.origin) }, [])
   const reload = () => setVersion(v => v + 1)
 
   async function addProperty(e: React.FormEvent<HTMLFormElement>) {

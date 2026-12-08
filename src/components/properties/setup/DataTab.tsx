@@ -1,0 +1,58 @@
+'use client'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { parseNumField } from '@/lib/hub/setup-view'
+import { Field, FieldGroup, SaveBar, UnitInput, useDraft } from './fields'
+import { sendJson, type Prop } from './shared'
+
+const s = (v: number | string | null | undefined) => (v == null ? '' : String(v))
+
+export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
+  const { draft, set, dirty } = useDraft({
+    ownerName: s(p.ownerName), city: s(p.city), building: s(p.building), capacityGuests: s(p.capacityGuests),
+    minStay: s(p.minStay), managementFeePct: s(p.managementFeePct), propertyNotes: s(p.propertyNotes),
+  })
+  const [saving, setSaving] = useState(false)
+
+  async function save() {
+    setSaving(true)
+    const err = await sendJson(`/api/hub/properties/${p.id}`, 'PATCH', {
+      ownerName: draft.ownerName, city: draft.city, building: draft.building,
+      capacityGuests: parseNumField(draft.capacityGuests), minStay: parseNumField(draft.minStay),
+      managementFeePct: parseNumField(draft.managementFeePct), propertyNotes: draft.propertyNotes,
+    })
+    setSaving(false)
+    if (err) { toast.error(err); return }
+    toast.success('Данните са запазени')
+    onSaved()
+  }
+
+  return (
+    <div className="space-y-4">
+      <FieldGroup title="Собственик и управление">
+        <Field id="ownerName" label="Собственик" wide><Input id="ownerName" maxLength={200} value={draft.ownerName} onChange={e => set({ ownerName: e.target.value })} /></Field>
+        <Field id="managementFeePct" label="Процент на управителя" hint="Върху чистия приход.">
+          <UnitInput id="managementFeePct" unit="%" type="number" min={0} max={100} step="0.01" value={draft.managementFeePct} onChange={v => set({ managementFeePct: v })} />
+        </Field>
+      </FieldGroup>
+      <FieldGroup title="Къде е и колко побира">
+        <Field id="city" label="Град"><Input id="city" maxLength={100} value={draft.city} onChange={e => set({ city: e.target.value })} /></Field>
+        <Field id="capacityGuests" label="Колко души побира">
+          <UnitInput id="capacityGuests" unit="гости" type="number" min={1} max={100} step={1} value={draft.capacityGuests} onChange={v => set({ capacityGuests: v })} />
+        </Field>
+        <Field id="building" label="Сграда или адрес" hint="Име на хотел, номер на улица." wide><Input id="building" maxLength={200} value={draft.building} onChange={e => set({ building: e.target.value })} /></Field>
+        <Field id="minStay" label="Минимален престой">
+          <UnitInput id="minStay" unit="нощ" type="number" min={1} step={1} value={draft.minStay} onChange={v => set({ minStay: v })} />
+        </Field>
+      </FieldGroup>
+      <FieldGroup title="Бележки">
+        <Field id="propertyNotes" label="Бележки за имота" hint="Wi-Fi, уреди, правила." wide>
+          <Textarea id="propertyNotes" maxLength={5000} rows={5} value={draft.propertyNotes} onChange={e => set({ propertyNotes: e.target.value })} />
+        </Field>
+      </FieldGroup>
+      <SaveBar dirty={dirty} saving={saving} onSave={save} label="Запази данните" />
+    </div>
+  )
+}
