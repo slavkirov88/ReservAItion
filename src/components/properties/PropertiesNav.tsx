@@ -23,7 +23,7 @@ const groups: { title: string; items: Item[] }[] = [
 export function PropertiesNav() {
   const pathname = usePathname()
   return (
-    <nav aria-label="Имоти" className="mb-4 overflow-x-auto border-b pb-2">
+    <nav aria-label="Имоти" className="mb-4 overflow-x-auto border-b pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <ul className="flex w-max items-center gap-1 text-sm">
         {groups.map((g, gi) => (
           <li key={g.title} className={cn('flex items-center gap-1', gi > 0 && 'ml-2 border-l pl-3')}>

@@ -151,7 +151,7 @@ function Form() {
       const d = await r.json()
       const text: string = d.message ?? buildGuestMessage({
         guestName, propertyName: prop?.name ?? 'Имот', city: prop?.city ?? null, checkIn, checkOut,
-        total: totalNum, paid: paidNum ?? 0, status: mode,
+        total: totalNum, paid: paidNum ?? 0, deposit: depositNum, status: mode,
       })
       toast.success('Записано. Датите са блокирани.')
       setSaved({ id: String(d.id), text, mode })
