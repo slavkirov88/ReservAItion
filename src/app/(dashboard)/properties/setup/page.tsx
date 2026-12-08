@@ -7,6 +7,7 @@ type Prop = {
   id: string; name: string; group_label: string | null; ical_key: string; channel_links: ChannelLink[]
   ownerName: string | null; nightlyRate: number | null; weekendRate: number | null; cleaningFee: number | null
   minStay: number | null; managementFeePct: number | null; propertyNotes: string | null
+  city: string | null; building: string | null; capacityGuests: number | null
 }
 type Link = { id: string; token: string; kind: 'cleaner' | 'owner'; label: string; property_ids: string[]; group_label: string | null }
 
@@ -96,7 +97,7 @@ export default function SetupPage() {
             <details className="rounded border p-2">
               <summary className="cursor-pointer font-medium">Данни за имота</summary>
               <form
-                key={`${p.id}|${p.ownerName}|${p.nightlyRate}|${p.weekendRate}|${p.cleaningFee}|${p.minStay}|${p.managementFeePct}|${p.propertyNotes}`}
+                key={`${p.id}|${p.ownerName}|${p.nightlyRate}|${p.weekendRate}|${p.cleaningFee}|${p.minStay}|${p.managementFeePct}|${p.propertyNotes}|${p.city}|${p.building}|${p.capacityGuests}`}
                 className="mt-2 grid grid-cols-2 gap-2"
                 onSubmit={e => {
                   e.preventDefault()
@@ -107,9 +108,13 @@ export default function SetupPage() {
                     nightlyRate: numOrNull('nightlyRate'), weekendRate: numOrNull('weekendRate'), cleaningFee: numOrNull('cleaningFee'),
                     minStay: numOrNull('minStay'), managementFeePct: numOrNull('managementFeePct'),
                     propertyNotes: String(f.get('propertyNotes') ?? ''),
+                    city: String(f.get('city') ?? ''), building: String(f.get('building') ?? ''), capacityGuests: numOrNull('capacityGuests'),
                   }, 'PATCH')
                 }}
               >
+                <label>Град<input name="city" maxLength={100} defaultValue={p.city ?? ''} className="w-full border bg-background p-1" /></label>
+                <label>Колко души побира<input name="capacityGuests" type="number" min={1} max={100} step={1} defaultValue={p.capacityGuests ?? ''} className="w-full border bg-background p-1" /></label>
+                <label className="col-span-2">Сграда или адрес (име на хотел, номер на улица)<input name="building" maxLength={200} defaultValue={p.building ?? ''} className="w-full border bg-background p-1" /></label>
                 <label className="col-span-2">Собственик<input name="ownerName" maxLength={200} defaultValue={p.ownerName ?? ''} className="w-full border bg-background p-1" /></label>
                 <label>Нощна цена (€)<input name="nightlyRate" type="number" min={0} step="0.01" defaultValue={p.nightlyRate ?? ''} className="w-full border bg-background p-1" /></label>
                 <label>Цена за уикенд (€, петък и събота)<input name="weekendRate" type="number" min={0} step="0.01" defaultValue={p.weekendRate ?? ''} className="w-full border bg-background p-1" /></label>
