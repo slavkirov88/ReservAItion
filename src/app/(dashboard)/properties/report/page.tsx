@@ -17,23 +17,34 @@ export default function ReportPage() {
   const [data, setData] = useState<FinanceSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [allProps, setAllProps] = useState<{ id: string; name: string }[]>([])
+  const [picked, setPicked] = useState<string[]>([]) // празно = всички имоти
   const seq = useRef(0)
 
   const toExclusive = to ? addDays(to, 1) : ''
-  const qs = `from=${from}&to=${toExclusive}`
+  const propsQs = picked.length > 0 ? `&properties=${picked.join(',')}` : ''
+  const qs = `from=${from}&to=${toExclusive}${propsQs}`
+
+  useEffect(() => {
+    fetch('/api/hub/properties').then(r => r.json()).then(d => setAllProps((d.properties ?? []).map((p: { id: string; name: string }) => ({ id: p.id, name: p.name })))).catch(() => {})
+  }, [])
+
+  function togglePicked(id: string) {
+    setPicked(cur => cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id])
+  }
 
   useEffect(() => {
     if (!from || !to) { setLoading(false); return }
     const id = ++seq.current
     setLoading(true); setError('')
-    fetch(`/api/hub/report?from=${from}&to=${addDays(to, 1)}`)
+    fetch(`/api/hub/report?from=${from}&to=${addDays(to, 1)}${propsQs}`)
       .then(async r => {
         if (id !== seq.current) return
         if (r.ok) setData(await r.json()); else { setData(null); setError(await errorOf(r)) }
       })
       .catch(() => { if (id === seq.current) { setData(null); setError('Неуспешно зареждане на отчета') } })
       .finally(() => { if (id === seq.current) setLoading(false) })
-  }, [from, to])
+  }, [from, to, propsQs])
 
   function preset(f: string, t: string) { setFrom(f); setTo(t) }
 
@@ -67,8 +78,20 @@ export default function ReportPage() {
         )}
       </div>
 
+      {allProps.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="font-medium">Имоти:</span>
+          <button type="button" className={`rounded border px-3 py-1 ${picked.length === 0 ? 'bg-primary text-primary-foreground' : ''}`} onClick={() => setPicked([])}>Всички</button>
+          {allProps.map(p => (
+            <label key={p.id} className="flex items-center gap-1">
+              <input type="checkbox" checked={picked.includes(p.id)} onChange={() => togglePicked(p.id)} /> {p.name}
+            </label>
+          ))}
+        </div>
+      )}
+
       {error && <p className="text-sm text-red-600">{error}</p>}
-      {loading && <p className="text-sm text-muted-foreground">Зареждане...</p>}
+      {loading &&<p className="text-sm text-muted-foreground">Зареждане...</p>}
       {!loading && data && (
         <>
           {data.properties.length === 0 && <p className="text-muted-foreground">Още няма имоти.</p>}
