@@ -1,8 +1,11 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
-import { CalendarGrid } from '@/components/properties/CalendarGrid'
+import { CalendarGrid, COLOR, LEGEND } from '@/components/properties/CalendarGrid'
+import { MonthCalendar } from '@/components/properties/MonthCalendar'
+import { MONTH_NAMES_BG, addMonths, monthRange } from '@/lib/hub/date-range'
+import { todayInSofia } from '@/lib/hub/dates'
 import type { OccupancyItem } from '@/lib/hub/types'
 
 type Data = { from: string; days: number; properties: { id: string; name: string }[]; items: Record<string, OccupancyItem[]> }
@@ -18,17 +21,22 @@ export default function PropertiesPage() {
   const [msg, setMsg] = useState('')
   const [loadError, setLoadError] = useState('')
   const [version, setVersion] = useState(0)
+  const today = todayInSofia()
+  const [ym, setYm] = useState({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) })
+  const [view, setView] = useState<'all' | 'one'>('all')
+  const [oneId, setOneId] = useState('')
+  const seq = useRef(0)
 
   useEffect(() => {
-    let cancelled = false
-    fetch('/api/hub/calendar?days=42')
+    const my = ++seq.current
+    const { from, days } = monthRange(ym.year, ym.month)
+    fetch(`/api/hub/calendar?from=${from}&days=${days}`)
       .then(async r => {
-        if (cancelled) return
-        if (r.ok) setData(await r.json()); else setLoadError(await errorOf(r))
+        if (my !== seq.current) return
+        if (r.ok) { const d = await r.json(); if (my === seq.current) { setData(d); setLoadError('') } } else setLoadError(await errorOf(r))
       })
-      .catch(() => { if (!cancelled) setLoadError('Неуспешно зареждане на календара') })
-    return () => { cancelled = true }
-  }, [version])
+      .catch(() => { if (my === seq.current) setLoadError('Неуспешно зареждане на календара') })
+  }, [version, ym])
 
   async function saveGuests(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -69,17 +77,47 @@ export default function PropertiesPage() {
   }
 
   if (!data) return <div><PropertiesNav />{loadError ? <p className="text-sm text-red-600">{loadError}</p> : <p>Зареждане...</p>}</div>
+  const selectedOne = data.properties.some(p => p.id === oneId) ? oneId : (data.properties[0]?.id ?? '')
   const isExternal = sel && (sel.item.source === 'booking' || sel.item.source === 'airbnb')
   return (
     <div className="space-y-6">
       <PropertiesNav />
       <h1 className="text-2xl font-bold">Календар на имотите</h1>
       {data.properties.length === 0 && <p>Още няма имоти. Добави ги в &bdquo;Имоти и линкове&ldquo;.</p>}
-      <CalendarGrid
-        from={data.from} days={data.days} properties={data.properties} items={data.items}
-        onFree={(pid, day) => router.push(`/properties/new?property=${pid}&date=${day}`)}
-        onItem={(propertyId, item) => setSel({ propertyId, item })}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-label="Предишен месец" className="rounded border px-3 py-1 hover:bg-accent" onClick={() => setYm(v => addMonths(v.year, v.month, -1))}>‹</button>
+        <span className="min-w-40 text-center text-lg font-semibold capitalize">{MONTH_NAMES_BG[ym.month - 1]} {ym.year}</span>
+        <button type="button" aria-label="Следващ месец" className="rounded border px-3 py-1 hover:bg-accent" onClick={() => setYm(v => addMonths(v.year, v.month, 1))}>›</button>
+        <button type="button" className="rounded border px-3 py-1 text-sm hover:bg-accent" onClick={() => setYm({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) })}>Днес</button>
+        <span className="ml-auto flex overflow-hidden rounded border text-sm">
+          <button type="button" className={`px-3 py-1 ${view === 'all' ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`} onClick={() => setView('all')}>Всички имоти</button>
+          <button type="button" className={`px-3 py-1 ${view === 'one' ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`} onClick={() => setView('one')}>Един имот</button>
+        </span>
+      </div>
+      {loadError && <p className="text-sm text-red-600">{loadError}</p>}
+      {view === 'all' ? (
+        <CalendarGrid
+          from={data.from} days={data.days} properties={data.properties} items={data.items}
+          onFree={(pid, day) => router.push(`/properties/new?property=${pid}&date=${day}`)}
+          onItem={(propertyId, item) => setSel({ propertyId, item })}
+        />
+      ) : (
+        <div className="space-y-2">
+          <select value={selectedOne} onChange={e => setOneId(e.target.value)} className="border bg-background p-1 text-sm">
+            {data.properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <div className="flex flex-wrap gap-3 text-xs">
+            {LEGEND.map(([s, l]) => <span key={s} className="flex items-center gap-1"><i className={`inline-block h-3 w-3 rounded ${COLOR[s]}`} />{l}</span>)}
+          </div>
+          {selectedOne && (
+            <MonthCalendar
+              year={ym.year} month={ym.month} items={data.items[selectedOne] ?? []} today={today}
+              onFree={day => router.push(`/properties/new?property=${selectedOne}&date=${day}`)}
+              onItem={item => setSel({ propertyId: selectedOne, item })}
+            />
+          )}
+        </div>
+      )}
       {msg && <p className="text-sm text-emerald-700">{msg}</p>}
 
       {sel && (

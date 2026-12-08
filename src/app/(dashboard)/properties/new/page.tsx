@@ -2,7 +2,10 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
-import { nightsBetween } from '@/lib/hub/dates'
+import { nightsBetween, todayInSofia } from '@/lib/hub/dates'
+import { occupiedNights } from '@/lib/hub/date-range'
+import { DateRangePicker } from '@/components/properties/DateRangePicker'
+import type { OccupancyItem } from '@/lib/hub/types'
 import { suggestTotalDetailed, type PricingSeason } from '@/lib/hub/pricing'
 
 type PropOption = {
@@ -30,6 +33,23 @@ function Form() {
   const [checkIn, setCheckIn] = useState(sp.get('date') ?? '')
   const [checkOut, setCheckOut] = useState('')
   const [totalTouched, setTotalTouched] = useState(false)
+  const [occupied, setOccupied] = useState<Set<string>>(() => new Set())
+  const [occLoading, setOccLoading] = useState(false)
+  const today = useMemo(() => todayInSofia(), [])
+  useEffect(() => {
+    if (!propertyId) { setOccupied(new Set()); setOccLoading(false); return }
+    let stale = false
+    setOccLoading(true)
+    fetch(`/api/hub/calendar?from=${today}&days=120`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (stale) return
+        setOccupied(occupiedNights((d?.items?.[propertyId] ?? []) as OccupancyItem[]))
+      })
+      .catch(() => { if (!stale) setOccupied(new Set()) })
+      .finally(() => { if (!stale) setOccLoading(false) })
+    return () => { stale = true }
+  }, [propertyId, today])
   useEffect(() => {
     fetch('/api/hub/properties').then(r => r.json()).then(d => setProps(d.properties ?? [])).catch(() => setMsg('Неуспешно зареждане на имотите'))
     fetch('/api/hub/seasons').then(r => (r.ok ? r.json() : null)).then(d => {
@@ -63,6 +83,7 @@ function Form() {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (busy) return
+    if (!checkIn || !checkOut) { setMsg('Избери дати за настаняване и напускане'); return }
     const f = new FormData(e.currentTarget)
     const num = (k: string) => Number(f.get(k) || 0)
     setBusy(true)
@@ -90,13 +111,17 @@ function Form() {
       <PropertiesNav />
       <h1 className="text-2xl font-bold">Нова резервация</h1>
       <form onSubmit={submit} className="grid max-w-xl grid-cols-2 gap-2 text-sm">
+        <h2 className="col-span-2 border-b pb-1 font-semibold">Имот и дати</h2>
         <label className="col-span-2">Имот
           <select name="propertyId" value={propertyId} onChange={e => { setPropertyId(e.target.value); setHasPet(false) }} required className="w-full border bg-background p-1">
             <option value="" disabled>избери</option>{props.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <label>Пристигане<input name="checkIn" type="date" value={checkIn} onChange={e => setCheckIn(e.target.value)} required className="w-full border bg-background p-1" /></label>
-        <label>Напускане<input name="checkOut" type="date" value={checkOut} onChange={e => setCheckOut(e.target.value)} required className="w-full border bg-background p-1" /></label>
+        <input type="hidden" name="checkIn" value={checkIn} />
+        <input type="hidden" name="checkOut" value={checkOut} />
+        <DateRangePicker arrival={checkIn} departure={checkOut} occupied={occupied} today={today} loading={occLoading}
+          onChange={(a, d) => { setCheckIn(a); setCheckOut(d) }} />
+        <h2 className="col-span-2 mt-3 border-b pb-1 font-semibold">Гости</h2>
         <label>Име<input name="guestName" required className="w-full border bg-background p-1" /></label>
         <label>Телефон<input name="guestPhone" required minLength={5} className="w-full border bg-background p-1" /></label>
         <label>Възрастни<input name="adults" type="number" min={1} max={30} defaultValue={2} required className="w-full border bg-background p-1" /></label>
@@ -105,6 +130,7 @@ function Form() {
         <label>Допълнителни чаршафи<input name="sheets" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
         <label className="col-span-2"><input name="cot" type="checkbox" /> Кошара</label>
         {petsAllowed && <label className="col-span-2"><input name="hasPet" type="checkbox" checked={hasPet} onChange={e => setHasPet(e.target.checked)} /> Домашен любимец</label>}
+        <h2 className="col-span-2 mt-3 border-b pb-1 font-semibold">Цена и плащане</h2>
         <label>Намаление (€)<input name="discount" type="number" min={0} step="0.01" value={discount} onChange={e => setDiscount(e.target.value)} className="w-full border bg-background p-1" /></label>
         <label>Капаро (€)<input name="deposit" type="number" min={0} className="w-full border bg-background p-1" /></label>
         <label>Обща сума (€)<input name="total" type="number" min={0} step="0.01" value={total} onChange={e => { setTotal(e.target.value); setTotalTouched(e.target.value !== '') }} className="w-full border bg-background p-1" /></label>
