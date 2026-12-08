@@ -28,7 +28,7 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/today', label: 'Днес', icon: Sun },
   { href: '/reservations', label: 'Резервации', icon: CalendarDays },
-  { href: '/properties', label: 'Имоти', icon: Building2 },
+  { href: '/properties/search', label: 'Имоти', icon: Building2, match: '/properties' },
   { href: '/rooms', label: 'Стаи', icon: BedDouble },
   { href: '/analytics', label: 'Анализи', icon: BarChart2 },
   { href: '/subscription', label: 'Абонамент', icon: CreditCard },
@@ -47,14 +47,14 @@ function NavLinks({ onNavigate, isAdmin }: { onNavigate?: () => void; isAdmin?: 
 
   return (
     <nav className="flex flex-col gap-1 p-4">
-      {navItems.map(({ href, label, icon: Icon }) => (
+      {navItems.map(({ href, label, icon: Icon, match }: { href: string; label: string; icon: typeof Building2; match?: string }) => (
         <Link
           key={href}
           href={href}
           onClick={onNavigate}
           className={cn(
             'flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
-            pathname === href || pathname.startsWith(href + '/')
+            pathname === (match ?? href) || pathname.startsWith((match ?? href) + '/')
               ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:text-foreground hover:bg-accent'
           )}

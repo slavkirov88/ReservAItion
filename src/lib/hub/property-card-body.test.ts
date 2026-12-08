@@ -1,6 +1,19 @@
 import { cardFromRow, parsePropertyCardBody, toDbColumns } from './property-card-body'
 
 describe('parsePropertyCardBody', () => {
+  it('град, сграда, капацитет: тримват се, празно е null, граници', () => {
+    expect(parsePropertyCardBody({ city: '  Приморско ', building: ' Хотел X ', capacityGuests: 4 }))
+      .toEqual({ ok: true, value: { city: 'Приморско', building: 'Хотел X', capacityGuests: 4 } })
+    expect(parsePropertyCardBody({ city: '', building: '  ', capacityGuests: null }))
+      .toEqual({ ok: true, value: { city: null, building: null, capacityGuests: null } })
+    expect(parsePropertyCardBody({ city: 'x'.repeat(101) }).ok).toBe(false)
+    expect(parsePropertyCardBody({ building: 'x'.repeat(201) }).ok).toBe(false)
+    expect(parsePropertyCardBody({ capacityGuests: 0 }).ok).toBe(false)
+    expect(parsePropertyCardBody({ capacityGuests: 101 }).ok).toBe(false)
+    expect(parsePropertyCardBody({ capacityGuests: 2.5 }).ok).toBe(false)
+    expect(toDbColumns({ city: 'Созопол', capacityGuests: 3 })).toEqual({ city: 'Созопол', capacity_guests: 3 })
+    expect(cardFromRow({ city: 'Градина', building: null, capacity_guests: 5 })).toMatchObject({ city: 'Градина', building: null, capacityGuests: 5 })
+  })
   it('подадените полета се връщат, липсващите не', () => {
     const r = parsePropertyCardBody({ nightlyRate: 80 })
     expect(r).toEqual({ ok: true, value: { nightlyRate: 80 } })
@@ -37,6 +50,6 @@ describe('toDbColumns / cardFromRow', () => {
   })
   it('превръща числа от низове и пази null', () => {
     expect(cardFromRow({ owner_name: null, nightly_rate: '80.00', weekend_rate: null, cleaning_fee: '30', min_stay: 2, management_fee_pct: '20.50', property_notes: 'wifi' }))
-      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, propertyNotes: 'wifi' })
+      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null })
   })
 })

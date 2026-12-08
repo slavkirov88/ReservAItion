@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 const tabs = [
+  { href: '/properties/search', label: 'Свободни' },
   { href: '/properties', label: 'Календар' },
   { href: '/properties/new', label: 'Нова резервация' },
   { href: '/properties/holds', label: 'Задържани' },

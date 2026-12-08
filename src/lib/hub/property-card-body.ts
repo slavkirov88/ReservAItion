@@ -19,6 +19,9 @@ const schema = z.object({
     .nullable()
     .optional(),
   propertyNotes: textOrNull(5000),
+  city: textOrNull(100),
+  building: textOrNull(200),
+  capacityGuests: z.number().int().min(1).max(100).nullable().optional(),
 })
 
 /** Само подадените полета. Липсващо = не се променя, null = изчиства. */
@@ -41,6 +44,9 @@ const COLUMNS: Record<keyof PropertyCardPatch, string> = {
   minStay: 'min_stay',
   managementFeePct: 'management_fee_pct',
   propertyNotes: 'property_notes',
+  city: 'city',
+  building: 'building',
+  capacityGuests: 'capacity_guests',
 }
 
 export function toDbColumns(patch: PropertyCardPatch): Record<string, unknown> {
@@ -51,7 +57,7 @@ export function toDbColumns(patch: PropertyCardPatch): Record<string, unknown> {
   return out
 }
 
-export const PROPERTY_CARD_SELECT = 'owner_name, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, property_notes'
+export const PROPERTY_CARD_SELECT = 'owner_name, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, property_notes, city, building, capacity_guests'
 
 const numOrNull = (v: unknown): number | null => (v == null ? null : Number(v))
 
@@ -65,5 +71,8 @@ export function cardFromRow(r: Record<string, unknown>) {
     minStay: numOrNull(r.min_stay),
     managementFeePct: numOrNull(r.management_fee_pct),
     propertyNotes: r.property_notes == null ? null : String(r.property_notes),
+    city: r.city == null ? null : String(r.city),
+    building: r.building == null ? null : String(r.building),
+    capacityGuests: numOrNull(r.capacity_guests),
   }
 }
