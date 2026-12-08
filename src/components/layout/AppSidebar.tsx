@@ -28,7 +28,7 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/today', label: 'Днес', icon: Sun },
   { href: '/reservations', label: 'Резервации', icon: CalendarDays },
-  { href: '/properties/search', label: 'Имоти', icon: Building2, match: '/properties' },
+  { href: '/properties', label: 'Имоти', icon: Building2, match: '/properties' },
   { href: '/rooms', label: 'Стаи', icon: BedDouble },
   { href: '/analytics', label: 'Анализи', icon: BarChart2 },
   { href: '/subscription', label: 'Абонамент', icon: CreditCard },

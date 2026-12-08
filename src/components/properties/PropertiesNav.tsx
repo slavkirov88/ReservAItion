@@ -1,19 +1,51 @@
+'use client'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { cn } from '@/lib/utils'
 
-const tabs = [
-  { href: '/properties/search', label: 'Свободни' },
-  { href: '/properties', label: 'Календар' },
-  { href: '/properties/new', label: 'Нова резервация' },
-  { href: '/properties/holds', label: 'Задържани' },
-  { href: '/properties/expenses', label: 'Разходи' },
-  { href: '/properties/report', label: 'Отчет' },
-  { href: '/properties/setup', label: 'Имоти и линкове' },
+type Item = { href: string; label: string }
+const groups: { title: string; items: Item[] }[] = [
+  { title: 'Днес', items: [{ href: '/properties', label: 'Днес' }] },
+  {
+    title: 'Резервации',
+    items: [
+      { href: '/properties/calendar', label: 'Календар' },
+      { href: '/properties/new', label: 'Нова резервация' },
+      { href: '/properties/holds', label: 'Задържани' },
+      { href: '/properties/search', label: 'Свободни' },
+    ],
+  },
+  { title: 'Финанси', items: [{ href: '/properties/report', label: 'Отчет' }, { href: '/properties/expenses', label: 'Разходи' }] },
+  { title: 'Настройки', items: [{ href: '/properties/setup', label: 'Имоти и линкове' }] },
 ]
 
 export function PropertiesNav() {
+  const pathname = usePathname()
   return (
-    <nav className="mb-4 flex flex-wrap gap-2 border-b pb-2 text-sm">
-      {tabs.map(t => <Link key={t.href} href={t.href} className="rounded px-3 py-1 hover:bg-muted">{t.label}</Link>)}
+    <nav aria-label="Имоти" className="mb-4 overflow-x-auto border-b pb-2">
+      <ul className="flex w-max items-center gap-1 text-sm">
+        {groups.map((g, gi) => (
+          <li key={g.title} className={cn('flex items-center gap-1', gi > 0 && 'ml-2 border-l pl-3')}>
+            {g.items.length > 1 && <span className="hidden text-xs uppercase tracking-wide text-muted-foreground sm:inline">{g.title}</span>}
+            {g.items.map(t => {
+              const active = pathname === t.href
+              return (
+                <Link
+                  key={t.href}
+                  href={t.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'whitespace-nowrap rounded-md px-3 py-1.5 transition-colors',
+                    active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {t.label}
+                </Link>
+              )
+            })}
+          </li>
+        ))}
+      </ul>
     </nav>
   )
 }
