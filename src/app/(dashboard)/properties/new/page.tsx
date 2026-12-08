@@ -202,7 +202,7 @@ function Form() {
       <PageHeader title="Нова резервация" description="Избери имот и дати, въведи госта и запази." />
       <form onSubmit={submit} noValidate className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
-          <Card>
+          <Card className="overflow-visible">
             <CardHeader><CardTitle>Имот и дати</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <Field id="propertyId" label="Имот">
