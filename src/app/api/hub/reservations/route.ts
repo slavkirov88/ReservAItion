@@ -47,6 +47,7 @@ export async function POST(request: Request) {
     total_amount: b.totalAmount ?? null, paid_amount: b.paidAmount ?? null,
     has_pet: b.hasPet, discount_amount: b.discountAmount ?? null,
   }).select('id').single()
+  if (error?.code === '23P01') return NextResponse.json({ error: 'Датите току-що бяха заети от друга резервация. Избери други дати.' }, { status: 409 })
   if (error || !res) return NextResponse.json({ error: error?.message ?? 'Неуспешен запис' }, { status: 500 })
 
   const t = ctx.tenant
