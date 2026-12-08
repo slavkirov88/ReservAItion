@@ -49,14 +49,14 @@ export interface PropertyFinance {
   feeMissing: boolean
 }
 type FinanceCore = Omit<PropertyFinance, 'propertyId' | 'name' | 'feePct' | 'feeMissing'>
-export interface FinanceTotals extends FinanceCore {
-  feeMissingCount: number
-}
+/** общата форма на ред (имот или общо) */
+export type FinanceTotals = FinanceCore
+export type FinanceGrandTotals = FinanceCore & { feeMissingCount: number }
 export interface FinanceSummary {
   from: string
   to: string
   properties: PropertyFinance[]
-  totals: FinanceTotals
+  totals: FinanceGrandTotals
 }
 
 const cents = (n: number | null | undefined): number => (n == null || !Number.isFinite(n) ? 0 : Math.round(n * 100))
