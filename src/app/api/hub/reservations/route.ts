@@ -16,8 +16,11 @@ export async function POST(request: Request) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
   const b = parsed.value
 
-  const { data: property } = await ctx.db.from('properties').select('id, name').eq('id', b.propertyId).single()
+  const { data: property } = await ctx.db.from('properties').select('id, name, pets_allowed').eq('id', b.propertyId).single()
   if (!property) return NextResponse.json({ error: 'Имотът не е намерен' }, { status: 404 })
+  if (b.hasPet && property.pets_allowed !== true) {
+    return NextResponse.json({ error: 'Този имот не приема домашни любимци' }, { status: 400 })
+  }
 
   // Същата заетост като в iCal каналите. loadOccupancy сам гледа 400 дни назад по check_in_date (максималният престой е 365 нощи)
   // спрямо `from`, затова from = checkIn - 1 хваща и по-ранно започнал престой, който още застъпва новия.
@@ -42,6 +45,7 @@ export async function POST(request: Request) {
     cot: b.cot, extra_towels: b.extraTowels, extra_sheets: b.extraSheets, cleaner_note: b.cleanerNote || null,
     deposit_amount: b.depositAmount ?? null, hold_expires_at: expires,
     total_amount: b.totalAmount ?? null, paid_amount: b.paidAmount ?? null,
+    has_pet: b.hasPet, discount_amount: b.discountAmount ?? null,
   }).select('id').single()
   if (error || !res) return NextResponse.json({ error: error?.message ?? 'Неуспешен запис' }, { status: 500 })
 
