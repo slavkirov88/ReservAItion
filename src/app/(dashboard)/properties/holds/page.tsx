@@ -10,6 +10,8 @@ type Hold = {
   check_out_date: string | null
   hold_expires_at: string
   deposit_amount: number | null
+  total_amount?: number | string | null
+  paid_amount?: number | string | null
   propertyName: string
 }
 
@@ -66,6 +68,10 @@ export default function HoldsPage() {
           <div className="flex-1">
             <div className="font-medium">{h.propertyName} · {h.guest_name} · {h.guest_phone}</div>
             <div>{String(h.check_in_date).slice(0, 10)} до {String(h.check_out_date ?? '').slice(0, 10)}{h.deposit_amount != null ? ` · капаро ${h.deposit_amount} €` : ''}</div>
+            {h.total_amount != null && (() => {
+              const t = Number(h.total_amount), p = Number(h.paid_amount ?? 0)
+              return <div>Обща сума {t.toFixed(2)} €, платено {p.toFixed(2)} €, остава {Math.max(0, t - p).toFixed(2)} €</div>
+            })()}
             <div className="text-amber-500">Остават: {left(h.hold_expires_at, now)}</div>
           </div>
           <button type="button" className="rounded bg-emerald-600 px-3 py-1 text-white" onClick={() => act(h.id, 'paid')}>Платено</button>
