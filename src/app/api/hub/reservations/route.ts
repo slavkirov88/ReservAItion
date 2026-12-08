@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireTenant } from '@/lib/hub/db'
-import { addDays, nightsBetween, overlaps, todayInSofia } from '@/lib/hub/dates'
+import { addDays, nightsBetween, todayInSofia } from '@/lib/hub/dates'
+import { findClash } from '@/lib/hub/conflicts'
 import { depositMessage, holdExpiresAt } from '@/lib/hub/holds'
 import { loadOccupancy } from '@/lib/hub/occupancy-store'
 import { parseReservationBody } from '@/lib/hub/reservation-body'
@@ -26,8 +27,7 @@ export async function POST(request: Request) {
   // спрямо `from`, затова from = checkIn - 1 хваща и по-ранно започнал престой, който още застъпва новия.
   let clash
   try {
-    clash = (await loadOccupancy(ctx.db, property.id, addDays(b.checkIn, -1)))
-      .find(i => overlaps(i, { start: b.checkIn, end: b.checkOut }))
+    clash = findClash(await loadOccupancy(ctx.db, property.id, addDays(b.checkIn, -1)), { start: b.checkIn, end: b.checkOut })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Грешка при проверка на заетостта' }, { status: 500 })
   }
