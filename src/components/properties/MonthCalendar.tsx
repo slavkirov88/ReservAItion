@@ -1,7 +1,7 @@
 'use client'
 import { monthGrid } from '@/lib/hub/date-range'
 import type { OccupancyItem } from '@/lib/hub/types'
-import { COLOR } from './CalendarGrid'
+import { COLOR, isWeekendDay } from './CalendarGrid'
 
 const WEEKDAYS = ['Пон', 'Вт', 'Сря', 'Чет', 'Пет', 'Съб', 'Нед']
 
@@ -31,7 +31,7 @@ export function MonthCalendar({ year, month, items, today, onFree, onItem }: {
               key={date} type="button"
               title={item ? covering.map(i => `${i.label} (${i.start} до ${i.end})`).join(' + ') + (overlap ? ' - застъпване!' : '') : `Свободно ${date}`}
               onClick={() => item ? onItem(item) : onFree(date)}
-              className={`flex min-h-16 flex-col items-start p-1 text-left text-xs ${item ? `${COLOR[item.source]} text-white` : 'bg-muted hover:bg-accent'}${overlap ? ' ring-2 ring-inset ring-red-600' : ''}${date === today ? ' outline outline-2 outline-primary' : ''}`}
+              className={`flex min-h-16 flex-col items-start p-1 text-left text-xs ${item ? `${COLOR[item.source]} text-white` : `${isWeekendDay(date) ? 'bg-muted/60' : 'bg-muted'} hover:bg-accent`}${overlap ? ' ring-2 ring-inset ring-red-600' : ''}${date === today ? ' outline outline-2 outline-primary' : ''}`}
             >
               <span className="font-medium">{Number(date.slice(8))}</span>
               {showLabel && <span className="w-full truncate">{item.label}</span>}
