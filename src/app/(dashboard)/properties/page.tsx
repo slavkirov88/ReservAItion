@@ -44,6 +44,15 @@ export default function PropertiesPage() {
     if (r.ok) { setMsg('Запазено'); setSel(null); setVersion(v => v + 1) } else setMsg(await errorOf(r))
   }
 
+  async function cancelReservation() {
+    if (!sel) return
+    if (!confirm('Да откажа ли резервацията? Датите се освобождават в календара и в Booking/Airbnb (със закъснение). Връщането на пари е отделно.')) return
+    try {
+      const r = await fetch(`/api/hub/reservations/${sel.item.refId}/cancel`, { method: 'POST' })
+      if (r.ok) { setMsg('Резервацията е отказана, датите са свободни'); setSel(null); setVersion(v => v + 1) } else setMsg(await errorOf(r))
+    } catch { setMsg('Грешка при връзката') }
+  }
+
   async function addCleaning(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
@@ -81,7 +90,12 @@ export default function PropertiesPage() {
               <label className="col-span-2">Бележка<input name="note" maxLength={500} className="w-full border bg-background p-1" /></label>
               <button className="col-span-2 rounded bg-primary p-2 text-primary-foreground">Запази гостите</button>
             </form>
-          ) : <p className="text-muted-foreground">Директните резервации се управляват от &bdquo;Задържани&ldquo;.</p>}
+          ) : sel.item.source === 'direct' || sel.item.source === 'hold' ? (
+            <div className="mt-2 space-y-2">
+              <p className="text-muted-foreground">Задържаните се управляват и от &bdquo;Задържани&ldquo;.</p>
+              <button type="button" className="rounded border border-red-600 px-3 py-1 text-red-600" onClick={cancelReservation}>Откажи резервацията</button>
+            </div>
+          ) : <p className="text-muted-foreground">Ръчно затворена дата.</p>}
           <button type="button" className="mt-2 underline" onClick={() => setSel(null)}>затвори</button>
         </div>
       )}
