@@ -1,4 +1,4 @@
-import { findConflicts, conflictMessage } from './conflicts'
+import { findConflicts, conflictMessage, findClash } from './conflicts'
 import type { OccupancyItem } from './types'
 
 const mk = (source: OccupancyItem['source'], refId: string, start: string, end: string, label = 'x'): OccupancyItem =>
@@ -32,5 +32,28 @@ describe('conflictMessage', () => {
     expect(m).toContain('Booking')
     expect(m).toContain('Иван')
     expect(m).toContain('2026-07-12')
+  })
+})
+
+describe('findClash', () => {
+  const items = [mk('direct', 'r1', '2026-07-10', '2026-07-14', 'Иван'), mk('booking', 'e1', '2026-07-20', '2026-07-22')]
+  it('finds an overlapping item', () => {
+    expect(findClash(items, { start: '2026-07-13', end: '2026-07-16' })?.refId).toBe('r1')
+    expect(findClash(items, { start: '2026-07-21', end: '2026-07-25' })?.refId).toBe('e1')
+  })
+  it('allows back-to-back stays on both sides', () => {
+    expect(findClash(items, { start: '2026-07-14', end: '2026-07-20' })).toBeUndefined()
+    expect(findClash(items, { start: '2026-07-08', end: '2026-07-10' })).toBeUndefined()
+  })
+  it('excludes the reservation itself, direct or hold', () => {
+    expect(findClash(items, { start: '2026-07-11', end: '2026-07-13' }, 'r1')).toBeUndefined()
+    const hold = [mk('hold', 'h1', '2026-07-10', '2026-07-14')]
+    expect(findClash(hold, { start: '2026-07-11', end: '2026-07-15' }, 'h1')).toBeUndefined()
+  })
+  it('does not exclude a foreign block that shares the id', () => {
+    expect(findClash([mk('booking', 'r1', '2026-07-10', '2026-07-14')], { start: '2026-07-11', end: '2026-07-12' }, 'r1')).toBeDefined()
+  })
+  it('self excluded still reports other overlaps', () => {
+    expect(findClash(items, { start: '2026-07-13', end: '2026-07-21' }, 'r1')?.refId).toBe('e1')
   })
 })

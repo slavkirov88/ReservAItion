@@ -1,0 +1,66 @@
+'use client'
+import { useState } from 'react'
+import { MoreHorizontal } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { ConfirmDialog } from '@/components/properties/setup/ConfirmDialog'
+import { copyText } from '@/components/properties/setup/shared'
+import { buildGuestMessage } from '@/lib/hub/guest-message'
+import type { ListRow } from '@/lib/hub/reservation-list'
+import { EditDatesDialog } from './EditDatesDialog'
+import { MoveDialog } from './MoveDialog'
+import { errorOf, type ActionContext } from './shared'
+
+export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx: ActionContext; onChanged: () => void }) {
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [moveOpen, setMoveOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const active = row.status === 'hold' || row.status === 'confirmed'
+  const isHold = row.status === 'hold'
+
+  async function post(action: 'paid' | 'cancel', ok: string) {
+    if (busy) return
+    setBusy(true)
+    try {
+      const r = await fetch(`/api/hub/reservations/${row.id}/${action}`, { method: 'POST' })
+      if (r.ok) toast.success(ok); else toast.error(await errorOf(r))
+    } catch { toast.error('Грешка при връзката') } finally { setBusy(false); onChanged() }
+  }
+
+  async function copy() {
+    const text = buildGuestMessage({
+      guestName: row.guestName, propertyName: row.propertyName, city: row.city,
+      checkIn: row.checkIn, checkOut: row.checkOut, total: row.total, paid: row.paid, status: row.status,
+    })
+    if (await copyText(text)) toast.success('Съобщението е копирано'); else toast.error('Не успях да копирам')
+  }
+
+  if (!active) return null
+  return (
+    <div className="flex items-center gap-1">
+      {isHold
+        ? <Button size="sm" disabled={busy} onClick={() => post('paid', 'Отбелязано като платено')}>Платено</Button>
+        : <Button size="sm" variant="outline" onClick={copy}>Копирай за клиента</Button>}
+      <DropdownMenu>
+        <DropdownMenuTrigger aria-label="Още действия" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
+          <MoreHorizontal className="h-4 w-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {isHold && <DropdownMenuItem onClick={() => post('paid', 'Отбелязано като платено')}>Платено</DropdownMenuItem>}
+          <DropdownMenuItem onClick={copy}>Копирай за клиента</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setEditOpen(true)}>Промени дати</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setMoveOpen(true)}>Премести в друг имот</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="text-red-400 focus:text-red-400" onClick={() => setCancelOpen(true)}>Откажи</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ConfirmDialog open={cancelOpen} onOpenChange={setCancelOpen} title="Да откажа ли резервацията?"
+        description={`${row.guestName}, ${row.propertyName}. Датите се освобождават и отпадат от календарите на Booking и Airbnb.`}
+        confirmLabel="Откажи резервацията" onConfirm={() => post('cancel', 'Резервацията е отказана')} />
+      {editOpen && <EditDatesDialog row={row} ctx={ctx} open={editOpen} onOpenChange={setEditOpen} onDone={onChanged} />}
+      {moveOpen && <MoveDialog row={row} ctx={ctx} open={moveOpen} onOpenChange={setMoveOpen} onDone={onChanged} />}
+    </div>
+  )
+}

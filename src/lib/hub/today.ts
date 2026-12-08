@@ -40,6 +40,8 @@ const PRIORITY: Record<AttentionKind, number> = {
   hold_expired: 0, alert: 1, sync: 2, hold_expiring: 3, unpaid_arriving: 4, missing_total: 5,
 }
 const dm = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`
+/** Връзка към списъка с резервации, с подчертан ред. */
+export const reservationHref = (id: string) => `/properties/reservations?focus=${encodeURIComponent(id)}`
 const CHANNEL = { booking: 'Booking', airbnb: 'Airbnb' } as const
 
 function hoursText(ms: number): string {
@@ -67,17 +69,17 @@ export function buildAttention(p: {
       if (left <= 0) {
         items.push({ id: `hold_expired:${r.id}`, kind: 'hold_expired', status: 'problem', text: `Задържането е изтекло: ${who}. Освободи датите или го потвърди.`, actionLabel: 'Към задържаните', href: '/properties/holds' })
       } else if (left <= 24 * H) {
-        items.push({ id: `hold_expiring:${r.id}`, kind: 'hold_expiring', status: 'hold', text: `Задържането изтича след ${hoursText(left)}: ${who}.`, actionLabel: 'Към задържаните', href: '/properties/holds' })
+        items.push({ id: `hold_expiring:${r.id}`, kind: 'hold_expiring', status: 'hold', text: `Задържането изтича след ${hoursText(left)}: ${who}.`, actionLabel: 'Към резервацията', href: reservationHref(r.id) })
       }
     }
     const stillActive = (r.checkOut ?? r.checkIn) >= p.today
     if (r.totalAmount == null && stillActive) {
-      items.push({ id: `missing_total:${r.id}`, kind: 'missing_total', status: 'problem', text: `Няма въведена обща сума: ${who} (${dm(r.checkIn)}).`, actionLabel: 'Въведи сума', href: '/properties/calendar' })
+      items.push({ id: `missing_total:${r.id}`, kind: 'missing_total', status: 'problem', text: `Няма въведена обща сума: ${who} (${dm(r.checkIn)}).`, actionLabel: 'Въведи сума', href: reservationHref(r.id) })
     }
     if (r.status === 'confirmed' && r.totalAmount != null && r.checkIn >= p.today && r.checkIn <= horizon) {
       const left = r.totalAmount - (r.paidAmount ?? 0)
       if (left > 0.005) {
-        items.push({ id: `unpaid_arriving:${r.id}`, kind: 'unpaid_arriving', status: 'hold', text: `Остава за плащане ${formatEur(left)}: ${who}, пристига ${dm(r.checkIn)}.`, actionLabel: 'Виж в календара', href: '/properties/calendar' })
+        items.push({ id: `unpaid_arriving:${r.id}`, kind: 'unpaid_arriving', status: 'hold', text: `Остава за плащане ${formatEur(left)}: ${who}, пристига ${dm(r.checkIn)}.`, actionLabel: 'Виж резервацията', href: reservationHref(r.id) })
       }
     }
   }

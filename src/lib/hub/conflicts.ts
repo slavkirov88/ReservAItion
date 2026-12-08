@@ -26,3 +26,11 @@ export function conflictMessage(propertyName: string, c: Conflict): string {
   const end = c.a.end < c.b.end ? c.a.end : c.b.end
   return `${propertyName}: ${NAME[c.a.source]} (${c.a.label}) и ${NAME[c.b.source]} (${c.b.label}) се застъпват ${start} до ${end}. Външната резервация е потвърдена с госта, реши коя да отпадне.`
 }
+
+/**
+ * Първият елемент, който застъпва [start, end). Дните на напускане и пристигане могат да съвпадат (end е изключителен).
+ * `selfId` изключва самата резервация (директна или задържана), когато се променят нейните дати или имот.
+ */
+export function findClash(items: OccupancyItem[], range: { start: string; end: string }, selfId?: string): OccupancyItem | undefined {
+  return items.find(i => !(selfId && (i.source === 'direct' || i.source === 'hold') && i.refId === selfId) && overlaps(i, range))
+}

@@ -5,13 +5,13 @@ import { moneyNullable } from './money'
 
 export const MAX_STAY_NIGHTS = 365
 
-function isRealDate(day: string): boolean {
+export function isRealDate(day: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false
   const ms = toMs(day)
   return Number.isFinite(ms) && fromMs(ms) === day
 }
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, 'Невалидна дата')
+export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, 'Невалидна дата')
 
 const schema = z.object({
   propertyId: z.string().refine(isUuid, 'Невалиден идентификатор'),
