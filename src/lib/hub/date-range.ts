@@ -75,3 +75,12 @@ export function nextPick(state: Pick, clicked: string, occupied: Set<string>, to
 export function nightsOf(arrival: string, departure: string): number {
   return arrival && departure ? Math.max(0, nightsBetween(arrival, departure)) : 0
 }
+
+export const MONTH_NAMES_BG = [
+  'януари', 'февруари', 'март', 'април', 'май', 'юни', 'юли', 'август', 'септември', 'октомври', 'ноември', 'декември',
+]
+
+/** 2027-01-05 -> 05.01.2027 */
+export function formatBg(day: string): string {
+  return day ? `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}` : ''
+}
