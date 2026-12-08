@@ -120,13 +120,15 @@ function FinanceBlock({ title, s }: { title: string; s: FinanceSummary }) {
       <h3 className="font-semibold">{title}</h3>
       <div className="overflow-x-auto">
         <table className="mt-2 w-full text-left text-sm">
-          <thead><tr className="border-b"><th className="p-1">Имот</th><th className="p-1 text-right">Нощувки</th><th className="p-1 text-right">Приход</th><th className="p-1 text-right">Разходи</th><th className="p-1 text-right">Печалба</th></tr></thead>
+          <thead><tr className="border-b"><th className="p-1">Имот</th><th className="p-1 text-right">Нощувки</th><th className="p-1 text-right">Приход</th><th className="p-1 text-right">Разходи</th><th className="p-1 text-right">Печалба</th><th className="p-1 text-right">Чист приход</th><th className="p-1 text-right">Дял на управителя</th><th className="p-1 text-right">На собственика</th></tr></thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.key} className={`border-b ${r.bold ? 'font-semibold' : ''}`}>
                 <td className="p-1">{r.name}</td><td className="p-1 text-right">{r.f.nights}</td>
                 <td className="p-1 text-right">{eur(r.f.revenue)}</td><td className="p-1 text-right">{eur(r.f.expensesTotal)}</td>
                 <td className="p-1 text-right">{eur(r.f.profit)}</td>
+                <td className="p-1 text-right">{eur(r.f.netRevenue)}</td><td className="p-1 text-right">{eur(r.f.managementFee)}</td>
+                <td className="p-1 text-right">{eur(r.f.ownerPayout)}</td>
               </tr>
             ))}
           </tbody>
