@@ -68,6 +68,31 @@ describe('findAvailability', () => {
     expect(r.free.find(x => x.propertyId === 'b')?.quote).toBeNull()
     expect(findAvailability({ ...base, properties: [prop('a', { minStay: 3 })], occupancy: {} }).free[0].minStayWarning).toBe(false)
   })
+  it('цената ползва сезоните; липсваща цена дава quoteMissing', () => {
+    const seasons = [{ id: 's1', name: 'Висок', start: '2027-07-01', end: '2027-07-07' }]
+    const props = [
+      prop('a', { seasonRates: { s1: { nightlyRate: 100, weekendRate: null } } }),
+      prop('b'), // основна 50
+      prop('c', { nightlyRate: null }), // без цена за нощи извън сезона
+    ]
+    const r = findAvailability({ ...base, seasons, properties: props, occupancy: {} })
+    // нощи 06 (в сезона), 07 (в сезона), 08 (извън)
+    const a = r.free.find(x => x.propertyId === 'a')!
+    expect(a.quote?.total).toBe(100 + 100 + 50)
+    expect(a.quoteMissing).toBe(false)
+    expect(a.missingNights).toBe(0)
+    const c = r.free.find(x => x.propertyId === 'c')!
+    expect(c.quote).toBeNull()
+    expect(c.quoteMissing).toBe(true)
+    expect(c.missingNights).toBe(3)
+    expect(r.free.find(x => x.propertyId === 'b')!.quote?.total).toBe(150)
+  })
+  it('сезонна цена покрива имот без основна цена', () => {
+    const seasons = [{ id: 's1', name: 'Висок', start: '2027-07-01', end: '2027-07-31' }]
+    const r = findAvailability({ ...base, seasons, properties: [prop('c', { nightlyRate: null, seasonRates: { s1: { nightlyRate: 80, weekendRate: null } } })], occupancy: {} })
+    expect(r.free[0].quote?.total).toBe(240)
+    expect(r.free[0].quoteMissing).toBe(false)
+  })
   it('невалиден период дава празен резултат', () => {
     expect(findAvailability({ from: '2027-07-09', to: '2027-07-09', properties: [prop('a')], occupancy: {} })).toEqual({ free: [], almostFree: [] })
     expect(findAvailability({ from: '2027-07-10', to: '2027-07-09', properties: [prop('a')], occupancy: {} })).toEqual({ free: [], almostFree: [] })

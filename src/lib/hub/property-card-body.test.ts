@@ -44,12 +44,26 @@ describe('parsePropertyCardBody', () => {
   })
 })
 
+describe('полета за домашни любимци', () => {
+  it('приема, мапва и връща по подразбиране', () => {
+    const r = parsePropertyCardBody({ petsAllowed: true, petFee: 20, petFeeMode: 'night' })
+    expect(r).toEqual({ ok: true, value: { petsAllowed: true, petFee: 20, petFeeMode: 'night' } })
+    expect(toDbColumns({ petsAllowed: false, petFee: null, petFeeMode: 'stay' })).toEqual({ pets_allowed: false, pet_fee: null, pet_fee_mode: 'stay' })
+    expect(parsePropertyCardBody({ petFee: null })).toEqual({ ok: true, value: { petFee: null } })
+    expect(parsePropertyCardBody({ petFeeMode: 'week' }).ok).toBe(false)
+    expect(parsePropertyCardBody({ petFee: -1 }).ok).toBe(false)
+    expect(parsePropertyCardBody({ petsAllowed: 'yes' }).ok).toBe(false)
+    expect(cardFromRow({ pets_allowed: true, pet_fee: '15.50', pet_fee_mode: 'night' })).toMatchObject({ petsAllowed: true, petFee: 15.5, petFeeMode: 'night' })
+    expect(cardFromRow({})).toMatchObject({ petsAllowed: false, petFee: null, petFeeMode: 'stay' })
+  })
+})
+
 describe('toDbColumns / cardFromRow', () => {
   it('мапва към колоните, само подадените', () => {
     expect(toDbColumns({ ownerName: 'A', managementFeePct: null })).toEqual({ owner_name: 'A', management_fee_pct: null })
   })
   it('превръща числа от низове и пази null', () => {
     expect(cardFromRow({ owner_name: null, nightly_rate: '80.00', weekend_rate: null, cleaning_fee: '30', min_stay: 2, management_fee_pct: '20.50', property_notes: 'wifi' }))
-      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null })
+      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null, petsAllowed: false, petFee: null, petFeeMode: 'stay' })
   })
 })

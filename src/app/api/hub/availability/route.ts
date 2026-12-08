@@ -4,6 +4,8 @@ import { requireTenant } from '@/lib/hub/db'
 import { fromMs, nightsBetween, toMs } from '@/lib/hub/dates'
 import { findAvailability, type AvailabilityProperty } from '@/lib/hub/availability'
 import { loadOccupancyMany } from '@/lib/hub/occupancy-store'
+import type { PricingSeason } from '@/lib/hub/pricing'
+import { loadSeasonRates, loadSeasons, ratesToMap, toPricingSeason } from '@/lib/hub/season-store'
 
 const MAX_NIGHTS = 60
 const realDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(d => fromMs(toMs(d)) === d)
@@ -45,6 +47,15 @@ export async function GET(request: Request) {
     cleaningFee: num(r.cleaning_fee), minStay: num(r.min_stay),
   }))
 
+  let seasons: PricingSeason[] = []
+  try {
+    seasons = (await loadSeasons(ctx.db, ctx.tenantId)).map(toPricingSeason)
+    const rates = await loadSeasonRates(ctx.db, ctx.tenantId, properties.map(p => p.id))
+    for (const p of properties) p.seasonRates = ratesToMap(rates[p.id])
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Грешка при зареждане на цените' }, { status: 500 })
+  }
+
   let occupancy
   try {
     occupancy = await loadOccupancyMany(ctx.db, properties.map(p => p.id), q.from, q.to)
@@ -52,6 +63,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Грешка при проверка на заетостта' }, { status: 500 })
   }
 
-  const { free, almostFree } = findAvailability({ ...q, properties, occupancy })
+  const { free, almostFree } = findAvailability({ ...q, properties, seasons, occupancy })
   return NextResponse.json({ free, almostFree, from: q.from, to: q.to, nights })
 }

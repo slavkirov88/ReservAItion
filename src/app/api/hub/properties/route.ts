@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireTenant } from '@/lib/hub/db'
 import { PROPERTY_CARD_SELECT, cardFromRow } from '@/lib/hub/property-card-body'
+import { loadSeasonRates } from '@/lib/hub/season-store'
 
 export async function GET() {
   const ctx = await requireTenant()
@@ -10,11 +11,18 @@ export async function GET() {
     .select(`id, name, group_label, capacity, ical_key, active, ${PROPERTY_CARD_SELECT}, channel_links(id, channel, url, last_ok_at, fail_count, last_error)`)
     .eq('active', true).order('name')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  const properties = (data ?? []).map((row: Record<string, unknown>) => {
+  const rows = (data ?? []) as Record<string, unknown>[]
+  let ratesByProperty: Awaited<ReturnType<typeof loadSeasonRates>>
+  try {
+    ratesByProperty = await loadSeasonRates(ctx.db, ctx.tenantId, rows.map(r => String(r.id)))
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Грешка при зареждане на цените' }, { status: 500 })
+  }
+  const properties = rows.map(row => {
     const card = cardFromRow(row)
     const rest = { ...row }
     for (const k of PROPERTY_CARD_SELECT.split(', ')) delete rest[k]
-    return { ...rest, ...card }
+    return { ...rest, ...card, seasonRates: ratesByProperty[String(row.id)] ?? [] }
   })
   return NextResponse.json({ properties })
 }

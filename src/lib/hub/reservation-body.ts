@@ -27,6 +27,8 @@ const schema = z.object({
   depositAmount: z.number().min(0).nullable().optional(),
   totalAmount: moneyNullable,
   paidAmount: moneyNullable,
+  hasPet: z.boolean().default(false),
+  discountAmount: moneyNullable,
   mode: z.enum(['hold', 'confirmed']).default('hold'),
 })
 

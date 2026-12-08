@@ -16,6 +16,19 @@ describe('parseReservationBody', () => {
     }
   })
 
+  it('hasPet е false по подразбиране; приема hasPet и discountAmount', () => {
+    const d = parseReservationBody(base)
+    expect(d.ok && d.value.hasPet).toBe(false)
+    expect(d.ok && d.value.discountAmount).toBeUndefined()
+    const r = parseReservationBody({ ...base, hasPet: true, discountAmount: 30 })
+    expect(r.ok && r.value.hasPet).toBe(true)
+    expect(r.ok && r.value.discountAmount).toBe(30)
+    expect(parseReservationBody({ ...base, discountAmount: null }).ok).toBe(true)
+    expect(parseReservationBody({ ...base, discountAmount: -5 }).ok).toBe(false)
+    expect(parseReservationBody({ ...base, discountAmount: 1.234 }).ok).toBe(false)
+    expect(parseReservationBody({ ...base, hasPet: 'yes' }).ok).toBe(false)
+  })
+
   it('приема mode=confirmed', () => {
     const r = parseReservationBody({ ...base, mode: 'confirmed' })
     expect(r.ok && r.value.mode).toBe('confirmed')

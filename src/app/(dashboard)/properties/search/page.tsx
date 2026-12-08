@@ -6,7 +6,7 @@ import { addDays, todayInSofia } from '@/lib/hub/dates'
 type Quote = { total: number; nights: number; weekendNights: number; description: string }
 type Result = {
   propertyId: string; name: string; city: string | null; building: string | null
-  capacityGuests: number | null; capacityUnknown: boolean; quote: Quote | null; minStayWarning: boolean
+  capacityGuests: number | null; capacityUnknown: boolean; quote: Quote | null; quoteMissing?: boolean; missingNights?: number; minStayWarning: boolean
   blockedBy: { start: string; end: string; source: string }[]; freeNights: string[]
 }
 type Data = { free: Result[]; almostFree: Result[]; from: string; to: string; nights: number }
@@ -93,7 +93,9 @@ function Card({ r, from, to, nights, guests, onHeld }: { r: Result; from: string
       </div>
       {r.quote
         ? <p><span className="font-medium">{money(r.quote.total)}</span> <span className="text-muted-foreground">({r.quote.description})</span></p>
-        : <p className="text-muted-foreground">Няма зададена цена</p>}
+        : r.quoteMissing
+          ? <p className="text-amber-500">няма цена за {r.missingNights ?? 0} {r.missingNights === 1 ? 'нощ' : 'нощи'}</p>
+          : <p className="text-muted-foreground">Няма зададена цена</p>}
       {r.minStayWarning && <p className="text-amber-500">Под минималния престой за този имот.</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={copyText} className="rounded border px-3 py-1 hover:bg-muted">{copied ? 'Копирано' : 'Копирай за клиента'}</button>
