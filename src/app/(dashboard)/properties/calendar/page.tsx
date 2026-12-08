@@ -14,7 +14,7 @@ async function errorOf(r: Response): Promise<string> {
   try { return (await r.json()).error ?? `Грешка ${r.status}` } catch { return `Грешка ${r.status}` }
 }
 
-export default function PropertiesPage() {
+export default function CalendarPage() {
   const router = useRouter()
   const [data, setData] = useState<Data | null>(null)
   const [sel, setSel] = useState<{ propertyId: string; item: OccupancyItem } | null>(null)
