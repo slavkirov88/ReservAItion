@@ -20,6 +20,30 @@ export async function loadOccupancy(db: SupabaseClient, propertyId: string, from
     .filter(i => i.end >= from)
 }
 
+/** Заетост на много имота за период [from, to) с три заявки (без N+1). */
+export async function loadOccupancyMany(db: SupabaseClient, propertyIds: string[], from: string, to: string): Promise<Record<string, OccupancyItem[]>> {
+  const out: Record<string, OccupancyItem[]> = {}
+  if (propertyIds.length === 0) return out
+  const [res, ext, man] = await Promise.all([
+    db.from('reservations').select('id, property_id, guest_name, check_in_date, check_out_date, status')
+      .in('property_id', propertyIds).in('status', ['confirmed', 'hold'])
+      .gte('check_in_date', addDays(from, -400)).lt('check_in_date', to),
+    db.from('external_blocks').select('id, property_id, channel, start_date, end_date, removed_at')
+      .in('property_id', propertyIds).is('removed_at', null).gt('end_date', from).lt('start_date', to),
+    db.from('blocked_dates').select('id, property_id, start_date, end_date, reason')
+      .in('property_id', propertyIds).gt('end_date', from).lt('start_date', to),
+  ])
+  for (const r of [res, ext, man]) if (r.error) throw new Error(r.error.message)
+  for (const id of propertyIds) {
+    out[id] = buildOccupancy({
+      reservations: (res.data ?? []).filter(r => r.property_id === id),
+      external: (ext.data ?? []).filter(e => e.property_id === id),
+      manual: (man.data ?? []).filter(m => m.property_id === id),
+    }).filter(i => i.end > from && i.start < to)
+  }
+  return out
+}
+
 function prepFromReservation(r: Record<string, unknown>): GuestPrep {
   if (typeof r.adults !== 'number') return UNKNOWN_PREP
   return {
