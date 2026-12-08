@@ -17,6 +17,12 @@ describe('buildGuestMessage', () => {
     expect(m).toContain('50,00 €')
     expect(m).toContain('150,00 €')
   })
+  it('shows deposit and remaining after deposit when nothing is paid yet', () => {
+    const m = buildGuestMessage({ ...base, paid: 0, deposit: 60 })
+    expect(m).toContain('Капаро за плащане: 60,00 €')
+    expect(m).toContain('Остава след капаро: 140,00 €')
+    expect(m).not.toContain('Остава за плащане')
+  })
   it('says paid in full when nothing remains', () => {
     const m = buildGuestMessage({ ...base, paid: 200 })
     expect(m).toContain('платена изцяло')

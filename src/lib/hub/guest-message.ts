@@ -9,6 +9,8 @@ export interface GuestMessageInput {
   checkOut: string
   total: number | null
   paid: number | null
+  /** Поискано капаро, което още не е платено (по избор). */
+  deposit?: number | null
   status: string
 }
 
@@ -31,7 +33,12 @@ export function buildGuestMessage(i: GuestMessageInput): string {
     const left = Math.round((i.total - paid) * 100) / 100
     lines.push(`Обща сума: ${formatEur(i.total)}`)
     lines.push(`Платено: ${formatEur(paid)}`)
-    lines.push(left > 0 ? `Остава за плащане: ${formatEur(left)}` : 'Сумата е платена изцяло.')
+    if (left > 0 && paid === 0 && i.deposit != null && i.deposit > 0 && i.deposit < i.total) {
+      lines.push(`Капаро за плащане: ${formatEur(i.deposit)}`)
+      lines.push(`Остава след капаро: ${formatEur(Math.round((i.total - i.deposit) * 100) / 100)}`)
+    } else {
+      lines.push(left > 0 ? `Остава за плащане: ${formatEur(left)}` : 'Сумата е платена изцяло.')
+    }
   }
   lines.push('', 'Ако имате въпроси, пишете ми.')
   return lines.join('\n')
