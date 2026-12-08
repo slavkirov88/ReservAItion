@@ -1,5 +1,5 @@
 import { eachDay, nightsBetween } from './dates'
-import { suggestTotal, type SuggestedTotal } from './pricing'
+import { suggestTotalDetailed, type PricingSeason, type SeasonRate, type SuggestedTotal } from './pricing'
 import type { OccupancyItem, Source } from './types'
 
 export const ALMOST_FREE_MAX_BLOCKED_NIGHTS = 2
@@ -14,6 +14,8 @@ export interface AvailabilityProperty {
   weekendRate: number | null
   cleaningFee: number | null
   minStay: number | null
+  /** Цени на имота по сезон (ключ: id на сезона) */
+  seasonRates?: Record<string, SeasonRate>
 }
 
 export interface AvailabilityInput {
@@ -25,6 +27,8 @@ export interface AvailabilityInput {
   city?: string
   building?: string
   properties: AvailabilityProperty[]
+  /** Общ календар на сезоните на наемателя (по избор) */
+  seasons?: PricingSeason[]
   occupancy: Record<string, OccupancyItem[]>
 }
 
@@ -39,6 +43,10 @@ export interface AvailabilityResult {
   capacityGuests: number | null
   capacityUnknown: boolean
   quote: SuggestedTotal | null
+  /** true, ако за някоя нощ няма цена (quote е null) */
+  quoteMissing: boolean
+  /** Брой нощи без цена */
+  missingNights: number
   minStayWarning: boolean
   /** Само за almostFree */
   blockedBy: BlockingInterval[]
@@ -73,10 +81,21 @@ export function findAvailability(input: AvailabilityInput): AvailabilityOutput {
     const isAlmost = !isFree && blockedDays.length <= ALMOST_FREE_MAX_BLOCKED_NIGHTS && freeNights.length > 0
     if (!isFree && !isAlmost) continue
 
+    const priced = suggestTotalDetailed({
+      nightlyRate: p.nightlyRate, weekendRate: p.weekendRate, cleaningFee: p.cleaningFee,
+      checkIn: from, checkOut: to, seasons: input.seasons, seasonRates: p.seasonRates,
+    })
+    let quote: SuggestedTotal | null = null
+    if (priced.ok) {
+      const { ok: _ok, lines: _lines, ...rest } = priced
+      quote = rest
+    }
     const result: AvailabilityResult = {
       propertyId: p.id, name: p.name, city: p.city, building: p.building,
       capacityGuests: p.capacityGuests, capacityUnknown: p.capacityGuests == null,
-      quote: suggestTotal({ nightlyRate: p.nightlyRate, weekendRate: p.weekendRate, cleaningFee: p.cleaningFee, checkIn: from, checkOut: to }),
+      quote,
+      quoteMissing: !priced.ok && priced.reason === 'missing',
+      missingNights: priced.ok ? 0 : priced.missingNights,
       minStayWarning: p.minStay != null && nights < p.minStay,
       blockedBy: isFree ? [] : blocking.map(i => ({ start: i.start, end: i.end, source: i.source })),
       freeNights: isFree ? [] : freeNights,
