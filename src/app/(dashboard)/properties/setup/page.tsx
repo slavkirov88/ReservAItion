@@ -3,7 +3,11 @@ import { useEffect, useState } from 'react'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
 
 type ChannelLink = { channel: 'booking' | 'airbnb'; url: string; last_ok_at: string | null; fail_count: number; last_error: string | null }
-type Prop = { id: string; name: string; group_label: string | null; ical_key: string; channel_links: ChannelLink[] }
+type Prop = {
+  id: string; name: string; group_label: string | null; ical_key: string; channel_links: ChannelLink[]
+  ownerName: string | null; nightlyRate: number | null; weekendRate: number | null; cleaningFee: number | null
+  minStay: number | null; managementFeePct: number | null; propertyNotes: string | null
+}
 type Link = { id: string; token: string; kind: 'cleaner' | 'owner'; label: string; property_ids: string[]; group_label: string | null }
 
 async function errorOf(r: Response): Promise<string> {
@@ -38,7 +42,7 @@ export default function SetupPage() {
 
   const reload = () => setVersion(v => v + 1)
 
-  async function send(url: string, body: unknown, method: 'POST' | 'PUT'): Promise<boolean> {
+  async function send(url: string, body: unknown, method: 'POST' | 'PUT' | 'PATCH'): Promise<boolean> {
     try {
       const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       if (!r.ok) { setMsg(await errorOf(r)); return false }
@@ -89,6 +93,34 @@ export default function SetupPage() {
         return (
           <section key={p.id} className="space-y-2 rounded border p-3 text-sm">
             <h2 className="font-semibold">{p.name}{p.group_label ? ` · ${p.group_label}` : ''}</h2>
+            <details className="rounded border p-2">
+              <summary className="cursor-pointer font-medium">Данни за имота</summary>
+              <form
+                key={`${p.id}|${p.ownerName}|${p.nightlyRate}|${p.weekendRate}|${p.cleaningFee}|${p.minStay}|${p.managementFeePct}|${p.propertyNotes}`}
+                className="mt-2 grid grid-cols-2 gap-2"
+                onSubmit={e => {
+                  e.preventDefault()
+                  const f = new FormData(e.currentTarget)
+                  const numOrNull = (k: string) => { const v = String(f.get(k) ?? '').trim().replace(',', '.'); return v === '' ? null : Number(v) }
+                  send(`/api/hub/properties/${p.id}`, {
+                    ownerName: String(f.get('ownerName') ?? ''),
+                    nightlyRate: numOrNull('nightlyRate'), weekendRate: numOrNull('weekendRate'), cleaningFee: numOrNull('cleaningFee'),
+                    minStay: numOrNull('minStay'), managementFeePct: numOrNull('managementFeePct'),
+                    propertyNotes: String(f.get('propertyNotes') ?? ''),
+                  }, 'PATCH')
+                }}
+              >
+                <label className="col-span-2">Собственик<input name="ownerName" maxLength={200} defaultValue={p.ownerName ?? ''} className="w-full border bg-background p-1" /></label>
+                <label>Нощна цена (€)<input name="nightlyRate" type="number" min={0} step="0.01" defaultValue={p.nightlyRate ?? ''} className="w-full border bg-background p-1" /></label>
+                <label>Цена за уикенд (€, петък и събота)<input name="weekendRate" type="number" min={0} step="0.01" defaultValue={p.weekendRate ?? ''} className="w-full border bg-background p-1" /></label>
+                <label>Такса за почистване към госта (€, по желание)<input name="cleaningFee" type="number" min={0} step="0.01" defaultValue={p.cleaningFee ?? ''} className="w-full border bg-background p-1" />
+                  <span className="text-xs text-muted-foreground">Ако е празна, не се добавя към сумата.</span></label>
+                <label>Минимален престой (нощи)<input name="minStay" type="number" min={1} step={1} defaultValue={p.minStay ?? ''} className="w-full border bg-background p-1" /></label>
+                <label>Процент на управителя (% върху чистия приход)<input name="managementFeePct" type="number" min={0} max={100} step="0.01" defaultValue={p.managementFeePct ?? ''} className="w-full border bg-background p-1" /></label>
+                <label className="col-span-2">Бележки за имота (Wi-Fi, уреди, правила)<textarea name="propertyNotes" maxLength={5000} rows={4} defaultValue={p.propertyNotes ?? ''} className="w-full border bg-background p-1" /></label>
+                <button className="col-span-2 rounded bg-primary px-3 py-1 text-primary-foreground">Запази данните</button>
+              </form>
+            </details>
             <form
               className="space-y-1"
               onSubmit={e => {

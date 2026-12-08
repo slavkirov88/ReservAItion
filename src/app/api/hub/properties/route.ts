@@ -1,15 +1,22 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireTenant } from '@/lib/hub/db'
+import { PROPERTY_CARD_SELECT, cardFromRow } from '@/lib/hub/property-card-body'
 
 export async function GET() {
   const ctx = await requireTenant()
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { data, error } = await ctx.db.from('properties')
-    .select('id, name, group_label, capacity, ical_key, active, channel_links(id, channel, url, last_ok_at, fail_count, last_error)')
+    .select(`id, name, group_label, capacity, ical_key, active, ${PROPERTY_CARD_SELECT}, channel_links(id, channel, url, last_ok_at, fail_count, last_error)`)
     .eq('active', true).order('name')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ properties: data })
+  const properties = (data ?? []).map((row: Record<string, unknown>) => {
+    const card = cardFromRow(row)
+    const rest = { ...row }
+    for (const k of PROPERTY_CARD_SELECT.split(', ')) delete rest[k]
+    return { ...rest, ...card }
+  })
+  return NextResponse.json({ properties })
 }
 
 const create = z.object({ name: z.string().min(1), groupLabel: z.string().nullable().optional(), capacity: z.number().int().min(1).nullable().optional() })
