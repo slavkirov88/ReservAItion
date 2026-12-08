@@ -3,7 +3,13 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
 import { nightsBetween } from '@/lib/hub/dates'
-import { suggestTotal } from '@/lib/hub/pricing'
+import { suggestTotalDetailed, type PricingSeason } from '@/lib/hub/pricing'
+
+type PropOption = {
+  id: string; name: string; nightlyRate: number | null; weekendRate: number | null; cleaningFee: number | null; minStay: number | null
+  petsAllowed?: boolean; petFee?: number | null; petFeeMode?: 'stay' | 'night'
+  seasonRates?: { seasonId: string; nightlyRate: number; weekendRate: number | null }[]
+}
 
 async function errorOf(r: Response): Promise<string> {
   try { return (await r.json()).error ?? `Грешка ${r.status}` } catch { return `Грешка ${r.status}` }
@@ -11,7 +17,10 @@ async function errorOf(r: Response): Promise<string> {
 
 function Form() {
   const sp = useSearchParams()
-  const [props, setProps] = useState<{ id: string; name: string; nightlyRate: number | null; weekendRate: number | null; cleaningFee: number | null; minStay: number | null }[]>([])
+  const [props, setProps] = useState<PropOption[]>([])
+  const [seasons, setSeasons] = useState<PricingSeason[]>([])
+  const [hasPet, setHasPet] = useState(false)
+  const [discount, setDiscount] = useState('')
   const [msg, setMsg] = useState('')
   const [text, setText] = useState('')
   const [propertyId, setPropertyId] = useState(sp.get('property') ?? '')
@@ -23,15 +32,28 @@ function Form() {
   const [totalTouched, setTotalTouched] = useState(false)
   useEffect(() => {
     fetch('/api/hub/properties').then(r => r.json()).then(d => setProps(d.properties ?? [])).catch(() => setMsg('Неуспешно зареждане на имотите'))
+    fetch('/api/hub/seasons').then(r => (r.ok ? r.json() : null)).then(d => {
+      setSeasons(((d?.seasons ?? []) as { id: string; name: string; startDate: string; endDate: string }[])
+        .map(s => ({ id: s.id, name: s.name, start: s.startDate, end: s.endDate })))
+    }).catch(() => {})
   }, [])
 
   const prop = props.find(p => p.id === propertyId)
-  const suggestion = useMemo(
-    () => prop && checkIn && checkOut
-      ? suggestTotal({ nightlyRate: prop.nightlyRate, weekendRate: prop.weekendRate, cleaningFee: prop.cleaningFee, checkIn, checkOut })
-      : null,
-    [prop, checkIn, checkOut],
-  )
+  const petsAllowed = prop?.petsAllowed === true
+  const discountNum = discount.trim() === '' ? null : Number(discount.replace(',', '.'))
+  const quote = useMemo(() => {
+    if (!prop || !checkIn || !checkOut) return null
+    const seasonRates: Record<string, { nightlyRate: number | null; weekendRate: number | null }> = {}
+    for (const r of prop.seasonRates ?? []) seasonRates[r.seasonId] = { nightlyRate: r.nightlyRate, weekendRate: r.weekendRate }
+    return suggestTotalDetailed({
+      nightlyRate: prop.nightlyRate, weekendRate: prop.weekendRate, cleaningFee: prop.cleaningFee, checkIn, checkOut,
+      seasons, seasonRates,
+      hasPet: hasPet && petsAllowed, petsAllowed, petFee: prop.petFee ?? null, petFeeMode: prop.petFeeMode ?? 'stay',
+      discount: discountNum != null && Number.isFinite(discountNum) ? discountNum : null,
+    })
+  }, [prop, checkIn, checkOut, seasons, hasPet, petsAllowed, discountNum])
+  const suggestion = quote && quote.ok ? quote : null
+  const missingNights = quote && !quote.ok && quote.reason === 'missing' ? quote.missingNights : 0
   useEffect(() => {
     if (!totalTouched) setTotal(suggestion ? suggestion.total.toFixed(2) : '')
   }, [suggestion, totalTouched])
@@ -54,6 +76,7 @@ function Form() {
         extraTowels: num('towels'), extraSheets: num('sheets'), cleanerNote: String(f.get('note') || ''),
         depositAmount: f.get('deposit') ? num('deposit') : null, mode: f.get('mode'),
         totalAmount: f.get('total') ? num('total') : null, paidAmount: f.get('paid') ? num('paid') : null,
+        hasPet: petsAllowed && hasPet, discountAmount: f.get('discount') ? num('discount') : null,
       }),
     })
     if (!r.ok) { setMsg(await errorOf(r)); setText(''); return }
@@ -68,7 +91,7 @@ function Form() {
       <h1 className="text-2xl font-bold">Нова резервация</h1>
       <form onSubmit={submit} className="grid max-w-xl grid-cols-2 gap-2 text-sm">
         <label className="col-span-2">Имот
-          <select name="propertyId" value={propertyId} onChange={e => setPropertyId(e.target.value)} required className="w-full border bg-background p-1">
+          <select name="propertyId" value={propertyId} onChange={e => { setPropertyId(e.target.value); setHasPet(false) }} required className="w-full border bg-background p-1">
             <option value="" disabled>избери</option>{props.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
@@ -81,9 +104,12 @@ function Form() {
         <label>Допълнителни кърпи<input name="towels" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
         <label>Допълнителни чаршафи<input name="sheets" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
         <label className="col-span-2"><input name="cot" type="checkbox" /> Кошара</label>
+        {petsAllowed && <label className="col-span-2"><input name="hasPet" type="checkbox" checked={hasPet} onChange={e => setHasPet(e.target.checked)} /> Домашен любимец</label>}
+        <label>Намаление (€)<input name="discount" type="number" min={0} step="0.01" value={discount} onChange={e => setDiscount(e.target.value)} className="w-full border bg-background p-1" /></label>
         <label>Капаро (€)<input name="deposit" type="number" min={0} className="w-full border bg-background p-1" /></label>
         <label>Обща сума (€)<input name="total" type="number" min={0} step="0.01" value={total} onChange={e => { setTotal(e.target.value); setTotalTouched(e.target.value !== '') }} className="w-full border bg-background p-1" /></label>
         {!totalTouched && suggestion && <p className="col-span-2 text-xs text-muted-foreground">{suggestion.description}</p>}
+        {missingNights > 0 && <p className="col-span-2 text-xs text-amber-600">няма цена за {missingNights} {missingNights === 1 ? 'нощ' : 'нощи'}, въведи сумата ръчно</p>}
         {shortStay && <p className="col-span-2 text-amber-600">Престоят е по-кратък от минималния за имота ({nights} {nights === 1 ? 'нощувка' : 'нощувки'} вместо {prop?.minStay}). Можеш да запазиш въпреки това.</p>}
         <label>Платено (€)<input name="paid" type="number" min={0} step="0.01" value={paid} onChange={e => setPaid(e.target.value)} className="w-full border bg-background p-1" /></label>
         {total !== '' && (
