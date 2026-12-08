@@ -116,6 +116,45 @@ describe('summarize', () => {
   })
 })
 
+describe('management fee and owner payout', () => {
+  const withFee = (feePct: number | null | undefined, o: Partial<Parameters<typeof summarize>[0]> = {}) =>
+    summarize({ ...base, properties: [{ id: 'p1', name: 'Студио 1', feePct }, { id: 'p2', name: 'Студио 2', feePct: 10 }], ...o })
+  it('takes the fee on positive net', () => {
+    const s = withFee(20, {
+      reservations: [res({ totalAmount: 500 })],
+      expenses: [{ propertyId: 'p1', date: '2026-06-05', category: 'cleaning', amount: 100 }],
+    })
+    expect(p1(s)).toMatchObject({ netRevenue: 400, feePct: 20, managementFee: 80, ownerPayout: 320, feeMissing: false })
+  })
+  it('gives fee 0 and negative payout on negative net', () => {
+    const s = withFee(40, { expenses: [{ propertyId: 'p1', date: '2026-06-05', category: 'repair', amount: 50 }] })
+    expect(p1(s)).toMatchObject({ netRevenue: -50, managementFee: 0, ownerPayout: -50 })
+  })
+  it('marks missing pct with fee 0', () => {
+    const s = withFee(null, { reservations: [res({ totalAmount: 300 })] })
+    expect(p1(s)).toMatchObject({ feePct: null, feeMissing: true, managementFee: 0, ownerPayout: 300 })
+    const undef = withFee(undefined, { reservations: [res({ totalAmount: 300 })] })
+    expect(p1(undef).feeMissing).toBe(true)
+    expect(s.totals.feeMissingCount).toBe(1)
+  })
+  it('rounds 40% of 33.33 to cents', () => {
+    const s = withFee(40, { reservations: [res({ totalAmount: 33.33 })] })
+    expect(p1(s)).toMatchObject({ netRevenue: 33.33, managementFee: 13.33, ownerPayout: 20 })
+  })
+  it('totals are sums of rows', () => {
+    const s = withFee(40, {
+      reservations: [res({ totalAmount: 33.33 }), res({ propertyId: 'p2', totalAmount: 100.05, checkOut: '2026-06-11' })],
+      expenses: [{ propertyId: 'p2', date: '2026-06-05', category: 'water', amount: 0.05 }],
+    })
+    const sum = (k: 'netRevenue' | 'managementFee' | 'ownerPayout') => Math.round(s.properties.reduce((a, p) => a + p[k] * 100, 0)) / 100
+    expect(s.totals.netRevenue).toBe(sum('netRevenue'))
+    expect(s.totals.managementFee).toBe(sum('managementFee'))
+    expect(s.totals.ownerPayout).toBe(sum('ownerPayout'))
+    expect(s.totals.managementFee).toBe(13.33 + 10)
+    expect(s.totals.feeMissingCount).toBe(0)
+  })
+})
+
 describe('buildCsv', () => {
   const s = summarize({
     ...base,
@@ -125,11 +164,19 @@ describe('buildCsv', () => {
   it('starts with BOM, uses semicolons and Bulgarian headers', () => {
     const csv = buildCsv(s)
     expect(csv.charCodeAt(0)).toBe(0xfeff)
-    expect(csv.split('\r\n')[0]).toBe('﻿Имот;Нощувки;Приход;Платено;Остава;Без цена;Разходи;Печалба;Заетост %')
+    expect(csv.split('\r\n')[0]).toBe('﻿Имот;Нощувки;Приход;Платено;Остава;Без цена;Разходи;Печалба;Заетост %;Чист приход;Процент;Твой дял;На собственика')
+  })
+  it('adds fee columns, with "няма процент" when missing and blank on totals', () => {
+    const lines = buildCsv(s).split('\r\n')
+    expect(lines).toContain('Студио 1;3;300,50;100,00;200,50;0;40,00;260,50;10,0;260,50;няма процент;0,00;260,50')
+    const withPct = summarize({ ...base, properties: [{ id: 'p1', name: 'A', feePct: 40 }], reservations: [res({ totalAmount: 300 })] })
+    const l2 = buildCsv(withPct).split('\r\n')
+    expect(l2).toContain('A;3;300,00;100,00;200,00;0;0,00;300,00;10,0;300,00;40,00;120,00;180,00')
+    expect(l2.some(l => l.startsWith('Общо;') && l.endsWith(';300,00;;120,00;180,00'))).toBe(true)
   })
   it('writes one row per property, totals and category section with comma decimals', () => {
     const lines = buildCsv(s).split('\r\n')
-    expect(lines).toContain('Студио 1;3;300,50;100,00;200,50;0;40,00;260,50;10,0')
+    expect(lines.some(l => l.startsWith('Студио 1;3;300,50;100,00;200,50;0;40,00;260,50;10,0'))).toBe(true)
     expect(lines.some(l => l.startsWith('Студио 2;0;'))).toBe(true)
     expect(lines.some(l => l.startsWith('Общо;3;300,50'))).toBe(true)
     expect(lines).toContain('Разходи по категория')

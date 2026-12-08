@@ -18,7 +18,7 @@ export interface FinanceInput {
   from: string
   /** изключителна граница, YYYY-MM-DD */
   to: string
-  properties: { id: string; name: string }[]
+  properties: { id: string; name: string; feePct?: number | null }[]
   reservations: { propertyId: string; status: string; checkIn: string; checkOut: string; totalAmount: number | null; paidAmount: number | null }[]
   blocks: { propertyId: string; channel: string; startDate: string; endDate: string; totalAmount: number | null; paidAmount: number | null; removed: boolean }[]
   expenses: { propertyId: string; date: string; category: ExpenseCategory | string; amount: number }[]
@@ -38,8 +38,20 @@ export interface PropertyFinance {
   expensesTotal: number
   profit: number
   occupancyPct: number
+  /** приход минус разходи (може да е отрицателен) */
+  netRevenue: number
+  /** процент за управление; null = не е зададен */
+  feePct: number | null
+  /** твоят дял: max(0, netRevenue) * feePct / 100 */
+  managementFee: number
+  /** netRevenue минус managementFee */
+  ownerPayout: number
+  feeMissing: boolean
 }
-export interface FinanceTotals extends Omit<PropertyFinance, 'propertyId' | 'name'> {}
+type FinanceCore = Omit<PropertyFinance, 'propertyId' | 'name' | 'feePct' | 'feeMissing'>
+export interface FinanceTotals extends FinanceCore {
+  feeMissingCount: number
+}
 export interface FinanceSummary {
   from: string
   to: string
@@ -60,12 +72,14 @@ interface Acc {
   unpriced: number
   expected: number
   exp: Record<ExpenseCategory, number>
+  /** сума на таксите за управление в центове */
+  fee: number
 }
 const emptyExp = (): Record<ExpenseCategory, number> =>
   Object.fromEntries(EXPENSE_CATEGORIES.map(c => [c, 0])) as Record<ExpenseCategory, number>
-const emptyAcc = (): Acc => ({ nights: 0, clipped: 0, revenue: 0, paid: 0, remaining: 0, unpriced: 0, expected: 0, exp: emptyExp() })
+const emptyAcc = (): Acc => ({ nights: 0, clipped: 0, revenue: 0, paid: 0, remaining: 0, unpriced: 0, expected: 0, exp: emptyExp(), fee: 0 })
 
-function finish(a: Acc, days: number, propCount: number): FinanceTotals {
+function finish(a: Acc, days: number, propCount: number): FinanceCore {
   const expensesByCategory = emptyExp()
   let expTotal = 0
   for (const c of EXPENSE_CATEGORIES) {
@@ -85,6 +99,9 @@ function finish(a: Acc, days: number, propCount: number): FinanceTotals {
     expensesTotal: money(expTotal),
     profit: money(a.revenue - expTotal),
     occupancyPct: occ,
+    netRevenue: money(a.revenue - expTotal),
+    managementFee: money(a.fee),
+    ownerPayout: money(a.revenue - expTotal - a.fee),
   }
 }
 
@@ -137,8 +154,14 @@ export function summarize(input: FinanceInput): FinanceSummary {
   }
 
   const total = emptyAcc()
+  let feeMissingCount = 0
   const properties: PropertyFinance[] = input.properties.map(p => {
     const a = accs.get(p.id)!
+    const feePct = p.feePct ?? null
+    const net = a.revenue - Object.values(a.exp).reduce((s, v) => s + v, 0)
+    a.fee = feePct == null ? 0 : Math.round((Math.max(0, net) * feePct) / 100)
+    if (feePct == null) feeMissingCount += 1
+    total.fee += a.fee
     total.nights += a.nights
     total.clipped += a.clipped
     total.revenue += a.revenue
@@ -147,9 +170,9 @@ export function summarize(input: FinanceInput): FinanceSummary {
     total.unpriced += a.unpriced
     total.expected += a.expected
     for (const c of EXPENSE_CATEGORIES) total.exp[c] += a.exp[c]
-    return { propertyId: p.id, name: p.name, ...finish(a, days, 1) }
+    return { propertyId: p.id, name: p.name, ...finish(a, days, 1), feePct, feeMissing: feePct == null }
   })
-  return { from, to, properties, totals: finish(total, days, input.properties.length) }
+  return { from, to, properties, totals: { ...finish(total, days, input.properties.length), feeMissingCount } }
 }
 
 export interface ExpenseDetailRow {
@@ -171,11 +194,11 @@ function text(v: string): string {
 
 export function buildCsv(summary: FinanceSummary, details?: ExpenseDetailRow[]): string {
   const rows: string[] = []
-  rows.push(['Имот', 'Нощувки', 'Приход', 'Платено', 'Остава', 'Без цена', 'Разходи', 'Печалба', 'Заетост %'].join(';'))
-  const line = (name: string, f: FinanceTotals) =>
-    [text(name), String(f.nights), num(f.revenue), num(f.paid), num(f.remaining), String(f.unpriced), num(f.expensesTotal), num(f.profit), num(f.occupancyPct, 1)].join(';')
-  for (const p of summary.properties) rows.push(line(p.name, p))
-  rows.push(line('Общо', summary.totals))
+  rows.push(['Имот', 'Нощувки', 'Приход', 'Платено', 'Остава', 'Без цена', 'Разходи', 'Печалба', 'Заетост %', 'Чист приход', 'Процент', 'Твой дял', 'На собственика'].join(';'))
+  const line = (name: string, f: FinanceCore, pct: string) =>
+    [text(name), String(f.nights), num(f.revenue), num(f.paid), num(f.remaining), String(f.unpriced), num(f.expensesTotal), num(f.profit), num(f.occupancyPct, 1), num(f.netRevenue), pct, num(f.managementFee), num(f.ownerPayout)].join(';')
+  for (const p of summary.properties) rows.push(line(p.name, p, p.feePct == null ? 'няма процент' : num(p.feePct)))
+  rows.push(line('Общо', summary.totals, ''))
   rows.push('')
   rows.push('Разходи по категория')
   for (const c of EXPENSE_CATEGORIES) rows.push(`${text(EXPENSE_LABELS[c])};${num(summary.totals.expensesByCategory[c])}`)
