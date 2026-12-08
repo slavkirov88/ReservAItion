@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     adults: b.adults, children: b.children, guests_count: b.adults + b.children,
     cot: b.cot, extra_towels: b.extraTowels, extra_sheets: b.extraSheets, cleaner_note: b.cleanerNote || null,
     deposit_amount: b.depositAmount ?? null, hold_expires_at: expires,
+    total_amount: b.totalAmount ?? null, paid_amount: b.paidAmount ?? null,
   }).select('id').single()
   if (error || !res) return NextResponse.json({ error: error?.message ?? 'Неуспешен запис' }, { status: 500 })
 

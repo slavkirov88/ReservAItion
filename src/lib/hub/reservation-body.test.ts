@@ -74,3 +74,24 @@ describe('parseReservationBody: минали дати и id', () => {
     expect(parseReservationBody({ ...base, propertyId: 'p1' }, today).ok).toBe(false)
   })
 })
+
+describe('parseReservationBody: суми', () => {
+  it('приема totalAmount и paidAmount, null и липса', () => {
+    const r = parseReservationBody({ ...base, totalAmount: 300, paidAmount: 100.5 })
+    expect(r.ok && r.value.totalAmount).toBe(300)
+    expect(r.ok && r.value.paidAmount).toBe(100.5)
+    expect(parseReservationBody({ ...base, totalAmount: null, paidAmount: null }).ok).toBe(true)
+    const none = parseReservationBody(base)
+    expect(none.ok && none.value.totalAmount).toBeUndefined()
+  })
+  it('отхвърля невалидни суми', () => {
+    expect(parseReservationBody({ ...base, totalAmount: -1 }).ok).toBe(false)
+    expect(parseReservationBody({ ...base, totalAmount: 12.345 }).ok).toBe(false)
+    expect(parseReservationBody({ ...base, paidAmount: 2_000_000 }).ok).toBe(false)
+  })
+  it('отхвърля платено над общата сума, но не когато липсва една от двете', () => {
+    expect(parseReservationBody({ ...base, totalAmount: 100, paidAmount: 100.01 }).ok).toBe(false)
+    expect(parseReservationBody({ ...base, totalAmount: 100, paidAmount: 100 }).ok).toBe(true)
+    expect(parseReservationBody({ ...base, paidAmount: 100 }).ok).toBe(true)
+  })
+})

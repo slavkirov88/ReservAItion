@@ -1,4 +1,4 @@
-import { parseGuestInfoBody, parseCleaningTaskBody, parseLinkBody } from './hub-bodies'
+import { parseGuestInfoBody, parseCleaningTaskBody, parseLinkBody, parseBlockPatchBody } from './hub-bodies'
 
 describe('parseGuestInfoBody', () => {
   it('приема валидно тяло и задава подразбиращи се стойности', () => {
@@ -68,5 +68,39 @@ describe('parseLinkBody', () => {
     expect(parseLinkBody({ kind: 'owner', propertyIds: ids(200) }).ok).toBe(true)
     expect(parseLinkBody({ kind: 'owner', propertyIds: ids(201) }).ok).toBe(false)
     expect(parseLinkBody({ kind: 'owner', propertyIds: ['p1'] }).ok).toBe(false)
+  })
+})
+
+describe('parseBlockPatchBody', () => {
+  it('само гости: както досега, без суми', () => {
+    const r = parseBlockPatchBody({ adults: 2 })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.value.guestInfo).toEqual({ adults: 2, children: 0, cot: false, extraTowels: 0, extraSheets: 0, note: '' })
+      expect('totalAmount' in r.value).toBe(false)
+      expect('paidAmount' in r.value).toBe(false)
+    }
+  })
+  it('само суми: без guestInfo; null изчиства', () => {
+    const r = parseBlockPatchBody({ totalAmount: 250, paidAmount: null })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.value.guestInfo).toBeUndefined()
+      expect(r.value.totalAmount).toBe(250)
+      expect(r.value.paidAmount).toBeNull()
+    }
+  })
+  it('гости и суми заедно', () => {
+    const r = parseBlockPatchBody({ adults: 3, totalAmount: 100, paidAmount: 40 })
+    expect(r.ok && r.value.guestInfo?.adults).toBe(3)
+  })
+  it('отхвърля празно, гост-полета без adults, лоши суми и платено над общо', () => {
+    expect(parseBlockPatchBody({}).ok).toBe(false)
+    expect(parseBlockPatchBody(null).ok).toBe(false)
+    expect(parseBlockPatchBody({ note: 'x' }).ok).toBe(false)
+    expect(parseBlockPatchBody({ totalAmount: -5 }).ok).toBe(false)
+    expect(parseBlockPatchBody({ totalAmount: 1.234 }).ok).toBe(false)
+    expect(parseBlockPatchBody({ totalAmount: 10, paidAmount: 11 }).ok).toBe(false)
+    expect(parseBlockPatchBody({ adults: 0, totalAmount: 5 }).ok).toBe(false)
   })
 })

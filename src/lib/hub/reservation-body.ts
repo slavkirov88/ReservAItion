@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { fromMs, nightsBetween, toMs, todayInSofia } from './dates'
 import { isUuid } from './ids'
+import { moneyNullable } from './money'
 
 export const MAX_STAY_NIGHTS = 365
 
@@ -24,6 +25,8 @@ const schema = z.object({
   extraSheets: z.number().int().min(0).max(50).default(0),
   cleanerNote: z.string().default(''),
   depositAmount: z.number().min(0).nullable().optional(),
+  totalAmount: moneyNullable,
+  paidAmount: moneyNullable,
   mode: z.enum(['hold', 'confirmed']).default('hold'),
 })
 
@@ -37,6 +40,9 @@ export function parseReservationBody(body: unknown, today: string = todayInSofia
   if (b.checkOut <= b.checkIn) return { ok: false, error: 'Напускането трябва да е след пристигането' }
   if (nightsBetween(b.checkIn, b.checkOut) > MAX_STAY_NIGHTS) {
     return { ok: false, error: `Престоят не може да е над ${MAX_STAY_NIGHTS} нощувки` }
+  }
+  if (b.totalAmount != null && b.paidAmount != null && b.paidAmount > b.totalAmount) {
+    return { ok: false, error: 'Платеното не може да е повече от общата сума' }
   }
   if (b.mode === 'hold' && b.checkIn < today) return { ok: false, error: 'Задържане за минала дата не е позволено' }
   return { ok: true, value: b }
