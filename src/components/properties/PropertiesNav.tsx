@@ -28,7 +28,7 @@ export function PropertiesNav() {
           <li key={g.title} className={cn('flex items-center gap-1', gi > 0 && 'ml-2 border-l pl-3')}>
             {g.items.length > 1 && <span className="hidden text-xs uppercase tracking-wide text-muted-foreground sm:inline">{g.title}</span>}
             {g.items.map(t => {
-              const active = pathname === t.href
+              const active = pathname === t.href || (t.href === '/properties/setup' && pathname.startsWith('/properties/setup/'))
               return (
                 <Link
                   key={t.href}

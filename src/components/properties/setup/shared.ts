@@ -1,0 +1,31 @@
+export type ChannelLink = { channel: 'booking' | 'airbnb'; url: string; last_ok_at: string | null; fail_count: number; last_error: string | null }
+export type Prop = {
+  id: string; name: string; group_label: string | null; ical_key: string; channel_links: ChannelLink[]
+  ownerName: string | null; nightlyRate: number | null; weekendRate: number | null; cleaningFee: number | null
+  minStay: number | null; managementFeePct: number | null; propertyNotes: string | null
+  city: string | null; building: string | null; capacityGuests: number | null
+  petsAllowed: boolean; petFee: number | null; petFeeMode: 'stay' | 'night'
+  seasonRates: { seasonId: string; nightlyRate: number; weekendRate: number | null }[]
+}
+export type Season = { id: string; name: string; startDate: string; endDate: string }
+export type ShareLink = { id: string; token: string; kind: 'cleaner' | 'owner'; label: string; property_ids: string[]; group_label: string | null }
+
+export const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
+
+export async function errorOf(r: Response): Promise<string> {
+  try { return (await r.json()).error ?? `Грешка ${r.status}` } catch { return `Грешка ${r.status}` }
+}
+
+export function copyText(text: string): Promise<boolean> {
+  return navigator.clipboard.writeText(text).then(() => true, () => false)
+}
+
+/** Изпраща JSON; връща null при успех или текст на грешката. */
+export async function sendJson(url: string, method: 'POST' | 'PUT' | 'PATCH', body: unknown): Promise<string | null> {
+  try {
+    const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    return r.ok ? null : await errorOf(r)
+  } catch {
+    return 'Грешка при връзката'
+  }
+}
