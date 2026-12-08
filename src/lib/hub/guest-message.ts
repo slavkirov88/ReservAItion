@@ -1,0 +1,38 @@
+import { nightsBetween } from './dates'
+import { formatEur } from './status'
+
+export interface GuestMessageInput {
+  guestName: string
+  propertyName: string
+  city: string | null
+  checkIn: string
+  checkOut: string
+  total: number | null
+  paid: number | null
+  status: string
+}
+
+const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
+
+/** Кратко съобщение до госта за потвърждение на резервацията, готово за поставяне във Viber/WhatsApp. */
+export function buildGuestMessage(i: GuestMessageInput): string {
+  const nights = nightsBetween(i.checkIn, i.checkOut)
+  const nightsText = nights === 1 ? '1 нощувка' : `${nights} нощувки`
+  const lines = [
+    `Здравейте, ${i.guestName}!`,
+    i.status === 'hold' ? 'Задържах датите за вас.' : 'С удоволствие потвърждавам резервацията ви.',
+    '',
+    `Имот: ${i.propertyName}${i.city ? `, ${i.city}` : ''}`,
+    `Настаняване: ${dmy(i.checkIn)}`,
+    `Напускане: ${dmy(i.checkOut)} (${nightsText})`,
+  ]
+  if (i.total != null) {
+    const paid = i.paid ?? 0
+    const left = Math.round((i.total - paid) * 100) / 100
+    lines.push(`Обща сума: ${formatEur(i.total)}`)
+    lines.push(`Платено: ${formatEur(paid)}`)
+    lines.push(left > 0 ? `Остава за плащане: ${formatEur(left)}` : 'Сумата е платена изцяло.')
+  }
+  lines.push('', 'Ако имате въпроси, пишете ми.')
+  return lines.join('\n')
+}

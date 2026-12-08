@@ -1,0 +1,41 @@
+import { buildGuestMessage } from './guest-message'
+
+const base = {
+  guestName: 'Иван Петров', propertyName: 'Студио 1', city: 'Созопол',
+  checkIn: '2026-12-20', checkOut: '2026-12-22', total: 200, paid: 50, status: 'confirmed',
+}
+
+describe('buildGuestMessage', () => {
+  it('includes property, city, dates, nights, total, paid and remaining', () => {
+    const m = buildGuestMessage(base)
+    expect(m).toContain('Иван Петров')
+    expect(m).toContain('Студио 1, Созопол')
+    expect(m).toContain('20.12.2026')
+    expect(m).toContain('22.12.2026')
+    expect(m).toContain('2 нощувки')
+    expect(m).toContain('200,00 €')
+    expect(m).toContain('50,00 €')
+    expect(m).toContain('150,00 €')
+  })
+  it('says paid in full when nothing remains', () => {
+    const m = buildGuestMessage({ ...base, paid: 200 })
+    expect(m).toContain('платена изцяло')
+    expect(m).not.toContain('Остава')
+  })
+  it('uses singular for one night and omits city when missing', () => {
+    const m = buildGuestMessage({ ...base, checkOut: '2026-12-21', city: null })
+    expect(m).toContain('1 нощувка')
+    expect(m).toContain('Студио 1\n')
+  })
+  it('omits money lines when total is unknown', () => {
+    const m = buildGuestMessage({ ...base, total: null, paid: null })
+    expect(m).not.toContain('€')
+  })
+  it('wording differs for a hold', () => {
+    expect(buildGuestMessage({ ...base, status: 'hold' })).toContain('Задържах')
+    expect(buildGuestMessage(base)).toContain('потвърждавам')
+  })
+  it('has no placeholders', () => {
+    expect(buildGuestMessage(base)).not.toMatch(/[{}\[\]]|undefined|null/)
+  })
+})

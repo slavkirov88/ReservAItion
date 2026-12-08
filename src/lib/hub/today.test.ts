@@ -1,4 +1,4 @@
-import { alertPropertyId, buildAttention, buildTodayLists, type ResInput, type LinkInput } from './today'
+import { reservationHref, alertPropertyId, buildAttention, buildTodayLists, type ResInput, type LinkInput } from './today'
 
 const NOW = new Date('2026-12-08T10:00:00Z')
 const TODAY = '2026-12-08'
@@ -108,5 +108,19 @@ describe('buildTodayLists', () => {
   it('returns empty lists', () => {
     const l = buildTodayLists({ today: '2026-01-01', stays, jobs, propertyNames: names })
     expect(l).toEqual({ arrivals: [], departures: [], cleaning: [] })
+  })
+})
+
+describe('deep links to the reservations list', () => {
+  const link = (id: string) => `/properties/reservations?focus=${id}`
+  it('builds the focus link', () => { expect(reservationHref('abc')).toBe(link('abc')) })
+  it('expiring hold, missing total and unpaid link to the reservation', () => {
+    expect(attn([res({ id: 'h1', status: 'hold', holdExpiresAt: '2026-12-09T09:59:00Z' })])[0].href).toBe(link('h1'))
+    expect(attn([res({ id: 'm1', totalAmount: null })])[0].href).toBe(link('m1'))
+    expect(attn([res({ id: 'u1', checkIn: '2026-12-10', paidAmount: 50 })])[0].href).toBe(link('u1'))
+  })
+  it('keeps the other links', () => {
+    expect(attn([res({ status: 'hold', holdExpiresAt: '2026-12-08T09:00:00Z' })])[0].href).toBe('/properties/holds')
+    expect(attn([], [], [{ id: 'a1', propertyName: null, createdAt: '2026-12-08T01:00:00Z' }])[0].href).toBe('/properties/calendar')
   })
 })
