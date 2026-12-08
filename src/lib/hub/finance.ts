@@ -1,0 +1,191 @@
+import { addDays, nightsBetween } from './dates'
+
+export const EXPENSE_CATEGORIES = ['cleaning', 'electricity', 'water', 'internet', 'repair', 'supplies', 'fees', 'other'] as const
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
+
+export const EXPENSE_LABELS: Record<ExpenseCategory, string> = {
+  cleaning: 'Почистване',
+  electricity: 'Ток',
+  water: 'Вода',
+  internet: 'Интернет',
+  repair: 'Ремонт',
+  supplies: 'Консумативи',
+  fees: 'Такси',
+  other: 'Друго',
+}
+
+export interface FinanceInput {
+  from: string
+  /** изключителна граница, YYYY-MM-DD */
+  to: string
+  properties: { id: string; name: string }[]
+  reservations: { propertyId: string; status: string; checkIn: string; checkOut: string; totalAmount: number | null; paidAmount: number | null }[]
+  blocks: { propertyId: string; channel: string; startDate: string; endDate: string; totalAmount: number | null; paidAmount: number | null; removed: boolean }[]
+  expenses: { propertyId: string; date: string; category: ExpenseCategory | string; amount: number }[]
+}
+
+export interface PropertyFinance {
+  propertyId: string
+  name: string
+  nights: number
+  revenue: number
+  paid: number
+  /** сбор по престой на max(0, сума - платено) */
+  remaining: number
+  unpriced: number
+  expectedRevenue: number
+  expensesByCategory: Record<ExpenseCategory, number>
+  expensesTotal: number
+  profit: number
+  occupancyPct: number
+}
+export interface FinanceTotals extends Omit<PropertyFinance, 'propertyId' | 'name'> {}
+export interface FinanceSummary {
+  from: string
+  to: string
+  properties: PropertyFinance[]
+  totals: FinanceTotals
+}
+
+const cents = (n: number | null | undefined): number => (n == null || !Number.isFinite(n) ? 0 : Math.round(n * 100))
+const money = (c: number): number => c / 100
+const day = (s: string): string => s.slice(0, 10)
+
+interface Acc {
+  nights: number
+  clipped: number
+  revenue: number
+  paid: number
+  remaining: number
+  unpriced: number
+  expected: number
+  exp: Record<ExpenseCategory, number>
+}
+const emptyExp = (): Record<ExpenseCategory, number> =>
+  Object.fromEntries(EXPENSE_CATEGORIES.map(c => [c, 0])) as Record<ExpenseCategory, number>
+const emptyAcc = (): Acc => ({ nights: 0, clipped: 0, revenue: 0, paid: 0, remaining: 0, unpriced: 0, expected: 0, exp: emptyExp() })
+
+function finish(a: Acc, days: number, propCount: number): FinanceTotals {
+  const expensesByCategory = emptyExp()
+  let expTotal = 0
+  for (const c of EXPENSE_CATEGORIES) {
+    expensesByCategory[c] = money(a.exp[c])
+    expTotal += a.exp[c]
+  }
+  const cap = days * propCount
+  const occ = cap > 0 ? Math.min(100, Math.round((a.clipped / cap) * 1000) / 10) : 0
+  return {
+    nights: a.nights,
+    revenue: money(a.revenue),
+    paid: money(a.paid),
+    remaining: money(a.remaining),
+    unpriced: a.unpriced,
+    expectedRevenue: money(a.expected),
+    expensesByCategory,
+    expensesTotal: money(expTotal),
+    profit: money(a.revenue - expTotal),
+    occupancyPct: occ,
+  }
+}
+
+export function summarize(input: FinanceInput): FinanceSummary {
+  const { from, to } = input
+  const days = Math.max(0, nightsBetween(from, to))
+  const accs = new Map<string, Acc>(input.properties.map(p => [p.id, emptyAcc()]))
+
+  const addStay = (a: Acc, checkIn: string, checkOut: string, total: number | null, paid: number | null) => {
+    const full = Math.max(1, nightsBetween(checkIn, checkOut))
+    const realEnd = checkIn >= checkOut ? addDays(checkIn, 1) : checkOut
+    const s = checkIn > from ? checkIn : from
+    const e = realEnd < to ? realEnd : to
+    a.nights += full
+    a.clipped += Math.max(0, nightsBetween(s, e))
+    if (total == null) {
+      a.unpriced += 1
+    } else {
+      const t = cents(total)
+      const p = cents(paid)
+      a.revenue += t
+      a.paid += p
+      a.remaining += Math.max(0, t - p)
+    }
+  }
+
+  for (const r of input.reservations) {
+    const a = accs.get(r.propertyId)
+    if (!a) continue
+    const ci = day(r.checkIn)
+    if (ci < from || ci >= to) continue
+    const co = day(r.checkOut)
+    if (r.status === 'confirmed') addStay(a, ci, co, r.totalAmount, r.paidAmount)
+    else if (r.status === 'hold') a.expected += cents(r.totalAmount)
+  }
+  for (const b of input.blocks) {
+    if (b.removed) continue
+    const a = accs.get(b.propertyId)
+    if (!a) continue
+    const ci = day(b.startDate)
+    if (ci < from || ci >= to) continue
+    addStay(a, ci, day(b.endDate), b.totalAmount, b.paidAmount)
+  }
+  for (const x of input.expenses) {
+    const a = accs.get(x.propertyId)
+    const d = day(x.date)
+    if (!a || d < from || d >= to) continue
+    if (!(EXPENSE_CATEGORIES as readonly string[]).includes(x.category)) continue
+    a.exp[x.category as ExpenseCategory] += cents(x.amount)
+  }
+
+  const total = emptyAcc()
+  const properties: PropertyFinance[] = input.properties.map(p => {
+    const a = accs.get(p.id)!
+    total.nights += a.nights
+    total.clipped += a.clipped
+    total.revenue += a.revenue
+    total.paid += a.paid
+    total.remaining += a.remaining
+    total.unpriced += a.unpriced
+    total.expected += a.expected
+    for (const c of EXPENSE_CATEGORIES) total.exp[c] += a.exp[c]
+    return { propertyId: p.id, name: p.name, ...finish(a, days, 1) }
+  })
+  return { from, to, properties, totals: finish(total, days, input.properties.length) }
+}
+
+export interface ExpenseDetailRow {
+  propertyName: string
+  date: string
+  category: ExpenseCategory | string
+  amount: number
+  note: string
+}
+
+const num = (n: number, decimals = 2): string => n.toFixed(decimals).replace('.', ',')
+
+/** Текстова клетка: защита от формули и екраниране на ; " и нови редове. */
+function text(v: string): string {
+  let s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
+  if (/[;"\r\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`
+  return s
+}
+
+export function buildCsv(summary: FinanceSummary, details?: ExpenseDetailRow[]): string {
+  const rows: string[] = []
+  rows.push(['Имот', 'Нощувки', 'Приход', 'Платено', 'Остава', 'Без цена', 'Разходи', 'Печалба', 'Заетост %'].join(';'))
+  const line = (name: string, f: FinanceTotals) =>
+    [text(name), String(f.nights), num(f.revenue), num(f.paid), num(f.remaining), String(f.unpriced), num(f.expensesTotal), num(f.profit), num(f.occupancyPct, 1)].join(';')
+  for (const p of summary.properties) rows.push(line(p.name, p))
+  rows.push(line('Общо', summary.totals))
+  rows.push('')
+  rows.push('Разходи по категория')
+  for (const c of EXPENSE_CATEGORIES) rows.push(`${text(EXPENSE_LABELS[c])};${num(summary.totals.expensesByCategory[c])}`)
+  if (details && details.length) {
+    rows.push('')
+    rows.push('Дата;Имот;Категория;Сума;Бележка')
+    for (const d of details) {
+      const label = (EXPENSE_LABELS as Record<string, string>)[d.category] ?? String(d.category)
+      rows.push([text(d.date), text(d.propertyName), text(label), num(d.amount), text(d.note)].join(';'))
+    }
+  }
+  return '﻿' + rows.join('\r\n') + '\r\n'
+}

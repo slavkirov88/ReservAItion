@@ -4,6 +4,8 @@ import { serviceDb } from '@/lib/hub/db'
 import { addDays, mondayOf, todayInSofia } from '@/lib/hub/dates'
 import { buildCleaningSchedule } from '@/lib/hub/cleaning'
 import { loadCleaningInputs, loadOccupancy } from '@/lib/hub/occupancy-store'
+import { EXPENSE_CATEGORIES, EXPENSE_LABELS, type FinanceSummary, type FinanceTotals } from '@/lib/hub/finance'
+import { linkShowsMoney, loadOwnerFinance } from '@/lib/hub/finance-store'
 import { isValidToken, jobTitle, ownerRows, parseWeek, prepText } from '@/lib/hub/cleaner-view'
 
 // Публична страница: токенът в адреса е единственото удостоверяване.
@@ -80,6 +82,10 @@ export default async function SharedPage({ params, searchParams }: {
     id,
     rows: ownerRows((await loadOccupancy(db, id, from)).filter(i => i.start < addDays(from, 90))),
   })))
+  // Пари: само за линк на собственик, само за имотите на линка и неговия наемател.
+  const finance = linkShowsMoney(link.kind)
+    ? await loadOwnerFinance(db, link.tenant_id as string, ids.map(id => ({ id, name: names.get(id) ?? '' })), from)
+    : null
   return (
     <main className="mx-auto max-w-xl p-4 space-y-4">
       <h1 className="text-xl font-bold">{link.label || 'Заетост'}</h1>
@@ -90,6 +96,48 @@ export default async function SharedPage({ params, searchParams }: {
           <ul className="text-sm">{p.rows.map((r, index) => <li key={`${index}_${r.start}_${r.end}`}>{r.start} до {r.end}: заето</li>)}</ul>
         </section>
       ))}
+      {finance && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold">Приходи и разходи</h2>
+          <FinanceBlock title={`Година ${finance.year.from.slice(0, 4)}`} s={finance.year} />
+          <FinanceBlock title={`Месец ${finance.month.from.slice(0, 7)}`} s={finance.month} />
+        </section>
+      )}
     </main>
+  )
+}
+
+const eur = (n: number) => `${n.toFixed(2)} €`
+
+function FinanceBlock({ title, s }: { title: string; s: FinanceSummary }) {
+  const rows: { key: string; name: string; f: FinanceTotals; bold?: boolean }[] = [
+    ...s.properties.map(p => ({ key: p.propertyId, name: p.name, f: p as FinanceTotals })),
+    { key: 'total', name: 'Общо', f: s.totals, bold: true },
+  ]
+  const cats = EXPENSE_CATEGORIES.filter(c => s.totals.expensesByCategory[c] > 0)
+  return (
+    <div className="rounded-lg border p-3">
+      <h3 className="font-semibold">{title}</h3>
+      <div className="overflow-x-auto">
+        <table className="mt-2 w-full text-left text-sm">
+          <thead><tr className="border-b"><th className="p-1">Имот</th><th className="p-1 text-right">Нощувки</th><th className="p-1 text-right">Приход</th><th className="p-1 text-right">Разходи</th><th className="p-1 text-right">Печалба</th></tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.key} className={`border-b ${r.bold ? 'font-semibold' : ''}`}>
+                <td className="p-1">{r.name}</td><td className="p-1 text-right">{r.f.nights}</td>
+                <td className="p-1 text-right">{eur(r.f.revenue)}</td><td className="p-1 text-right">{eur(r.f.expensesTotal)}</td>
+                <td className="p-1 text-right">{eur(r.f.profit)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {cats.length > 0 && (
+        <div className="mt-2 text-sm">
+          <p className="font-medium">Разходи по категория</p>
+          <ul>{cats.map(c => <li key={c}>{EXPENSE_LABELS[c]}: {eur(s.totals.expensesByCategory[c])}</li>)}</ul>
+        </div>
+      )}
+    </div>
   )
 }

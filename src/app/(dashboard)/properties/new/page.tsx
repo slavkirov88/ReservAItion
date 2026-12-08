@@ -14,6 +14,8 @@ function Form() {
   const [text, setText] = useState('')
   const [propertyId, setPropertyId] = useState(sp.get('property') ?? '')
   const [busy, setBusy] = useState(false)
+  const [total, setTotal] = useState('')
+  const [paid, setPaid] = useState('')
   useEffect(() => {
     fetch('/api/hub/properties').then(r => r.json()).then(d => setProps(d.properties ?? [])).catch(() => setMsg('Неуспешно зареждане на имотите'))
   }, [])
@@ -33,6 +35,7 @@ function Form() {
         adults: num('adults'), children: num('children'), cot: f.get('cot') === 'on',
         extraTowels: num('towels'), extraSheets: num('sheets'), cleanerNote: String(f.get('note') || ''),
         depositAmount: f.get('deposit') ? num('deposit') : null, mode: f.get('mode'),
+        totalAmount: f.get('total') ? num('total') : null, paidAmount: f.get('paid') ? num('paid') : null,
       }),
     })
     if (!r.ok) { setMsg(await errorOf(r)); setText(''); return }
@@ -61,6 +64,11 @@ function Form() {
         <label>Допълнителни чаршафи<input name="sheets" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
         <label className="col-span-2"><input name="cot" type="checkbox" /> Кошара</label>
         <label>Капаро (€)<input name="deposit" type="number" min={0} className="w-full border bg-background p-1" /></label>
+        <label>Обща сума (€)<input name="total" type="number" min={0} step="0.01" value={total} onChange={e => setTotal(e.target.value)} className="w-full border bg-background p-1" /></label>
+        <label>Платено (€)<input name="paid" type="number" min={0} step="0.01" value={paid} onChange={e => setPaid(e.target.value)} className="w-full border bg-background p-1" /></label>
+        {total !== '' && (
+          <p className="col-span-2 text-muted-foreground">Остава: {Math.max(0, Number(total) - Number(paid || 0)).toFixed(2)} €</p>
+        )}
         <label>Режим
           <select name="mode" className="w-full border bg-background p-1"><option value="hold">Задръж за 24 часа</option><option value="confirmed">Потвърдена веднага</option></select>
         </label>

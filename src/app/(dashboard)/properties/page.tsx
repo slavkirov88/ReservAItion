@@ -34,9 +34,14 @@ export default function PropertiesPage() {
     e.preventDefault()
     if (!sel) return
     const f = new FormData(e.currentTarget)
+    // Сумите се пращат само ако са попълнени, за да не изтрием вече въведена сума.
+    const amounts: { totalAmount?: number; paidAmount?: number } = {}
+    if (f.get('total')) amounts.totalAmount = Number(f.get('total'))
+    if (f.get('paid')) amounts.paidAmount = Number(f.get('paid'))
     const r = await fetch(`/api/hub/external-blocks/${sel.item.refId}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        ...amounts,
         adults: Number(f.get('adults')), children: Number(f.get('children') || 0), cot: f.get('cot') === 'on',
         extraTowels: Number(f.get('towels') || 0), extraSheets: Number(f.get('sheets') || 0), note: String(f.get('note') || ''),
       }),
@@ -87,6 +92,8 @@ export default function PropertiesPage() {
               <label>Допълнителни кърпи<input name="towels" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
               <label>Допълнителни чаршафи<input name="sheets" type="number" min={0} defaultValue={0} className="w-full border bg-background p-1" /></label>
               <label className="col-span-2"><input name="cot" type="checkbox" /> Кошара</label>
+              <label>Обща сума (€)<input name="total" type="number" min={0} step="0.01" placeholder="въведи сума" className="w-full border bg-background p-1" /></label>
+              <label>Платено (€)<input name="paid" type="number" min={0} step="0.01" placeholder="въведи сума" className="w-full border bg-background p-1" /></label>
               <label className="col-span-2">Бележка<input name="note" maxLength={500} className="w-full border bg-background p-1" /></label>
               <button className="col-span-2 rounded bg-primary p-2 text-primary-foreground">Запази гостите</button>
             </form>

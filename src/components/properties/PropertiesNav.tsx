@@ -4,6 +4,8 @@ const tabs = [
   { href: '/properties', label: 'Календар' },
   { href: '/properties/new', label: 'Нова резервация' },
   { href: '/properties/holds', label: 'Задържани' },
+  { href: '/properties/expenses', label: 'Разходи' },
+  { href: '/properties/report', label: 'Отчет' },
   { href: '/properties/setup', label: 'Имоти и линкове' },
 ]
 
