@@ -8,7 +8,22 @@ ALTER TABLE properties
   ADD COLUMN IF NOT EXISTS cleaning_fee numeric(10,2),
   ADD COLUMN IF NOT EXISTS min_stay integer,
   ADD COLUMN IF NOT EXISTS management_fee_pct numeric(5,2),
-  ADD COLUMN IF NOT EXISTS property_notes text;
+  ADD COLUMN IF NOT EXISTS property_notes text,
+  ADD COLUMN IF NOT EXISTS city text,
+  ADD COLUMN IF NOT EXISTS building text,
+  ADD COLUMN IF NOT EXISTS capacity_guests integer;
+
+ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_city_len_check;
+ALTER TABLE properties ADD CONSTRAINT properties_city_len_check
+  CHECK (city IS NULL OR char_length(city) <= 100);
+
+ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_building_len_check;
+ALTER TABLE properties ADD CONSTRAINT properties_building_len_check
+  CHECK (building IS NULL OR char_length(building) <= 200);
+
+ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_capacity_guests_check;
+ALTER TABLE properties ADD CONSTRAINT properties_capacity_guests_check
+  CHECK (capacity_guests IS NULL OR (capacity_guests >= 1 AND capacity_guests <= 100));
 
 ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_nightly_rate_check;
 ALTER TABLE properties ADD CONSTRAINT properties_nightly_rate_check
