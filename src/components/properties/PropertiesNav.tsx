@@ -9,6 +9,7 @@ const groups: { title: string; items: Item[] }[] = [
   {
     title: 'Резервации',
     items: [
+      { href: '/properties/reservations', label: 'Списък' },
       { href: '/properties/calendar', label: 'Календар' },
       { href: '/properties/new', label: 'Нова резервация' },
       { href: '/properties/holds', label: 'Задържани' },
