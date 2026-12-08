@@ -76,6 +76,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { data: upd, error } = await ctx.db.from('reservations').update(patch).eq('id', id)
     .in('status', ['hold', 'confirmed']).eq('property_id', cur.property_id).eq('check_in_date', cur.check_in_date)
     .select('id')
+  if (error?.code === '23P01') return NextResponse.json({ error: 'Датите са заети от друга резервация' }, { status: 409 })
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!upd?.length) return NextResponse.json({ error: 'Резервацията е променена междувременно. Презареди и опитай пак' }, { status: 409 })
 
