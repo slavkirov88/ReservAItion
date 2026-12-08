@@ -161,6 +161,7 @@ export type ReservationRow = {
   total_amount: number | null
   deposit_amount: number | null
   deposit_expires_at: string | null
+  paid_amount: number | null
   property_id: string | null
   hold_expires_at: string | null
   hold_reminder_stage: number
@@ -171,6 +172,33 @@ export type ReservationRow = {
   created_at: string
   updated_at: string
 }
+
+export type PropertyExpenseCategory =
+  | 'cleaning' | 'electricity' | 'water' | 'internet' | 'repair' | 'supplies' | 'fees' | 'other'
+
+export type PropertyExpenseRow = {
+  id: string
+  tenant_id: string
+  property_id: string
+  expense_date: string
+  category: PropertyExpenseCategory
+  amount: number
+  note: string
+  created_at: string
+}
+
+export type PropertyExpenseInsert = {
+  id?: string
+  tenant_id: string
+  property_id: string
+  expense_date: string
+  category: PropertyExpenseCategory
+  amount: number
+  note?: string
+  created_at?: string
+}
+
+export type PropertyExpenseUpdate = Partial<Omit<PropertyExpenseInsert, 'id'>>
 
 export type ConversationRow = {
   id: string
@@ -284,6 +312,7 @@ export type ReservationInsert = {
   total_amount?: number | null
   deposit_amount?: number | null
   deposit_expires_at?: string | null
+  paid_amount?: number | null
   property_id?: string | null
   hold_expires_at?: string | null
   hold_reminder_stage?: number
