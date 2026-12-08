@@ -2,10 +2,10 @@
 import { addDays, eachDay } from '@/lib/hub/dates'
 import type { OccupancyItem, Source } from '@/lib/hub/types'
 
-const COLOR: Record<Source, string> = {
+export const COLOR: Record<Source, string> = {
   direct: 'bg-emerald-500', hold: 'bg-amber-400', booking: 'bg-blue-500', airbnb: 'bg-rose-500', manual: 'bg-gray-400',
 }
-const LEGEND: [Source, string][] = [['direct', 'Директна'], ['hold', 'Задържана'], ['booking', 'Booking'], ['airbnb', 'Airbnb'], ['manual', 'Затворено']]
+export const LEGEND: [Source, string][] = [['direct', 'Директна'], ['hold', 'Задържана'], ['booking', 'Booking'], ['airbnb', 'Airbnb'], ['manual', 'Затворено']]
 
 export function CalendarGrid({ from, days, properties, items, onFree, onItem }: {
   from: string
