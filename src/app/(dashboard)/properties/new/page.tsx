@@ -122,6 +122,8 @@ function Form() {
   const totalNum = numOrNull(total)
   const paidNum = numOrNull(paid)
   const remaining = remainingAmount(totalNum, paidNum)
+  const depositNum = deposit !== '' ? numOrNull(deposit) : null
+  const afterDeposit = paidNum == null ? remainingAmount(totalNum, depositNum) : null
   const lines = suggestion && !totalTouched ? summaryLines(suggestion.lines) : []
 
   function clearError(k: string) { setErrors(e => { if (!(k in e)) return e; const n = { ...e }; delete n[k]; return n }) }
@@ -303,7 +305,8 @@ function Form() {
                 {paidNum != null && <div className="flex justify-between"><dt className="text-muted-foreground">Платено</dt><dd><Money value={paidNum} /></dd></div>}
               </dl>
             )}
-            {remaining != null && <div className="flex justify-between"><span className="text-muted-foreground">Остава</span><Money value={remaining} className="font-medium" /></div>}
+            {afterDeposit != null && <div className="flex justify-between"><span className="text-muted-foreground">Остава след капаро</span><Money value={afterDeposit} className="font-medium" /></div>}
+            {remaining != null && <div className="flex justify-between"><span className="text-muted-foreground">{paidNum == null && depositNum != null ? 'Остава (докато капарото не е платено)' : 'Остава за плащане'}</span><Money value={remaining} className="font-medium" /></div>}
             <Button type="submit" size="lg" disabled={busy} className="w-full">{busy ? 'Запазвам...' : mode === 'hold' ? 'Запази задържането' : 'Запази резервацията'}</Button>
           </CardContent>
         </Card>
