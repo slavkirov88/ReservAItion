@@ -21,6 +21,7 @@ function PropertySettings() {
   const initialTab = TABS.includes(search.get('tab') ?? '') ? (search.get('tab') as string) : 'data'
   const [tab, setTab] = useState(initialTab)
   const [prop, setProp] = useState<Prop | null>(null)
+  const [allProps, setAllProps] = useState<Prop[]>([])
   const [seasons, setSeasons] = useState<Season[]>([])
   const [loaded, setLoaded] = useState(false)
   const origin = useOrigin()
@@ -33,7 +34,11 @@ function PropertySettings() {
     Promise.all([fetch('/api/hub/properties'), fetch('/api/hub/seasons')])
       .then(async ([p, se]) => {
         if (cancelled) return
-        if (p.ok) setProp(((await p.json()).properties as Prop[] ?? []).find(x => x.id === id) ?? null); else toast.error(await errorOf(p))
+        if (p.ok) {
+          const list = ((await p.json()).properties as Prop[]) ?? []
+          setAllProps(list)
+          setProp(list.find(x => x.id === id) ?? null)
+        } else toast.error(await errorOf(p))
         if (cancelled) return
         if (se.ok) setSeasons((await se.json()).seasons ?? []); else toast.error(await errorOf(se))
         if (!cancelled) setLoaded(true)
@@ -59,7 +64,7 @@ function PropertySettings() {
             <TabsTrigger value="links">Връзки</TabsTrigger>
           </TabsList>
           <TabsContent value="data" keepMounted><DataTab p={prop} onSaved={load} /></TabsContent>
-          <TabsContent value="prices" keepMounted><PricesTab p={prop} seasons={seasons} onSaved={load} /></TabsContent>
+          <TabsContent value="prices" keepMounted><PricesTab p={prop} seasons={seasons} others={allProps.filter(x => x.id !== prop.id)} onSaved={load} /></TabsContent>
           <TabsContent value="links" keepMounted><LinksTab p={prop} origin={origin} onSaved={load} /></TabsContent>
         </Tabs>
       )}

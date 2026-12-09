@@ -11,6 +11,32 @@ import { dmy, errorOf, type Season } from './shared'
 
 export function SeasonsCard({ seasons, onChanged }: { seasons: Season[]; onChanged: () => void }) {
   const [toDelete, setToDelete] = useState<Season | null>(null)
+  const years = [...new Set(seasons.map(x => Number(x.startDate.slice(0, 4))))].sort((a, b) => a - b)
+  const [fromYear, setFromYear] = useState('')
+  const [percent, setPercent] = useState('0')
+  const [copying, setCopying] = useState(false)
+  const chosenYear = fromYear || String(years[years.length - 1] ?? '')
+
+  async function copyYear() {
+    const pct = Number(percent.trim().replace(',', '.'))
+    if (!Number.isFinite(pct)) { toast.error('Процентът трябва да е число'); return }
+    setCopying(true)
+    try {
+      const r = await fetch('/api/hub/seasons/copy-year', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fromYear: Number(chosenYear), percent: pct }),
+      })
+      if (!r.ok) { toast.error(await errorOf(r)) } else {
+        const d = await r.json() as { created: number; ratesCopied: number; toYear: number; skipped: { name: string; reason: string }[] }
+        const skipped = d.skipped.length > 0 ? ` Пропуснати: ${d.skipped.map(x => `${x.name} (${x.reason})`).join(', ')}.` : ''
+        toast.success(`Копирани ${d.created} сезона за ${d.toYear} и ${d.ratesCopied} цени по имоти.${skipped}`)
+      }
+    } catch {
+      toast.error('Грешка при връзката')
+    }
+    setCopying(false)
+    onChanged()
+  }
 
   async function addSeason(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -58,6 +84,27 @@ export function SeasonsCard({ seasons, onChanged }: { seasons: Season[]; onChang
               </li>
             ))}
           </ul>
+        )}
+        {years.length > 0 && (
+          <div className="grid gap-3 rounded-lg border border-dashed p-3 sm:grid-cols-[8rem_9rem_auto] sm:items-end">
+            <div className="space-y-1.5">
+              <Label htmlFor="copy-year">Копирай сезоните от</Label>
+              <select id="copy-year" value={chosenYear} onChange={e => setFromYear(e.target.value)}
+                className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm">
+                {years.map(y => <option key={y} value={y}>{y} г.</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="copy-pct">Промяна на цените (%)</Label>
+              <Input id="copy-pct" type="number" step="0.5" min={-50} max={100} value={percent} onChange={e => setPercent(e.target.value)} />
+            </div>
+            <Button type="button" variant="outline" disabled={copying} onClick={copyYear}>
+              {copying ? 'Копирам...' : `Копирай за ${Number(chosenYear) + 1} г.`}
+            </Button>
+            <p className="text-xs text-muted-foreground sm:col-span-3">
+              Прави същите сезони с година напред и пренася цените по имоти. Напр. 5 прави цените с 5 % по-високи. Сезони, които се застъпват с вече налични, се пропускат.
+            </p>
+          </div>
         )}
         <form className="grid gap-3 sm:grid-cols-[1fr_10rem_10rem_auto] sm:items-end" onSubmit={addSeason}>
           <div className="space-y-1.5"><Label htmlFor="season-name">Име</Label><Input id="season-name" name="name" required maxLength={60} /></div>
