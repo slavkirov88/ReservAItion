@@ -3,16 +3,19 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { buildSeasonRates, parseNumField, seasonsMissingRate } from '@/lib/hub/setup-view'
+import { copyPriceDraft } from '@/lib/hub/price-copy'
 import { Field, FieldGroup, SaveBar, UnitInput, useDraft } from './fields'
 import { dmy, sendJson, type Prop, type Season } from './shared'
 
 const s = (v: number | string | null | undefined) => (v == null ? '' : String(v))
 const MODES = [{ value: 'stay', label: 'на престой' }, { value: 'night', label: 'на нощ' }]
 
-export function PricesTab({ p, seasons, onSaved }: { p: Prop; seasons: Season[]; onSaved: () => void }) {
+export function PricesTab({ p, seasons, others, onSaved }: { p: Prop; seasons: Season[]; others: Prop[]; onSaved: () => void }) {
   const initialRates: Record<string, { nightly: string; weekend: string }> = {}
   for (const sea of seasons) {
     const r = p.seasonRates.find(x => x.seasonId === sea.id)
@@ -23,6 +26,17 @@ export function PricesTab({ p, seasons, onSaved }: { p: Prop; seasons: Season[];
     petsAllowed: p.petsAllowed, petFee: s(p.petFee), petFeeMode: p.petFeeMode as string, rates: initialRates,
   })
   const [saving, setSaving] = useState(false)
+  const [sourceId, setSourceId] = useState('')
+  const [percent, setPercent] = useState('0')
+
+  function copyFrom() {
+    const src = others.find(o => o.id === sourceId)
+    if (!src) { toast.error('Избери имот, от който да копираш'); return }
+    const pct = Number(percent.trim().replace(',', '.'))
+    if (!Number.isFinite(pct) || pct < -50 || pct > 100) { toast.error('Процентът трябва да е число между -50 и 100'); return }
+    set(copyPriceDraft(src, seasons, pct))
+    toast.success(`Цените от „${src.name}“ са попълнени. Прегледай ги и натисни „Запази цените“.`)
+  }
 
   const missing = seasonsMissingRate(seasons, p.seasonRates)
   const setRate = (id: string, patch: Partial<{ nightly: string; weekend: string }>) =>
@@ -45,6 +59,29 @@ export function PricesTab({ p, seasons, onSaved }: { p: Prop; seasons: Season[];
 
   return (
     <div className="space-y-4">
+      {others.length > 0 && (
+        <fieldset className="space-y-3 rounded-xl border border-dashed p-4">
+          <legend className="px-1 text-sm font-semibold">Копирай цени от друг имот</legend>
+          <div className="grid gap-3 sm:grid-cols-[1fr_9rem_auto] sm:items-end">
+            <div className="space-y-1.5">
+              <Label htmlFor="copy-from">Имот</Label>
+              <select id="copy-from" value={sourceId} onChange={e => setSourceId(e.target.value)}
+                className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm">
+                <option value="">Избери имот</option>
+                {others.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="copy-from-pct">Промяна (%)</Label>
+              <Input id="copy-from-pct" type="number" step="0.5" min={-50} max={100} value={percent} onChange={e => setPercent(e.target.value)} />
+            </div>
+            <Button type="button" variant="outline" onClick={copyFrom}>Попълни</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Попълва основните цени и цените по сезони. Промяната е в проценти (напр. 10 = с 10 % по-скъпо, -10 = с 10 % по-евтино). Таксата за почистване се копира без промяна. Нищо не се записва, докато не натиснеш „Запази цените“.
+          </p>
+        </fieldset>
+      )}
       <FieldGroup title="Основни цени" hint="Нощите извън сезон ползват основната нощна цена.">
         <Field id="nightlyRate" label="Нощна цена"><UnitInput id="nightlyRate" unit="€" type="number" min={0} step="0.01" value={draft.nightlyRate} onChange={v => set({ nightlyRate: v })} /></Field>
         <Field id="weekendRate" label="Цена за уикенд" hint="Петък и събота."><UnitInput id="weekendRate" unit="€" type="number" min={0} step="0.01" value={draft.weekendRate} onChange={v => set({ weekendRate: v })} /></Field>

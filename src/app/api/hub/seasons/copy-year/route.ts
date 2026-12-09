@@ -1,0 +1,56 @@
+import { NextResponse } from 'next/server'
+import { requireTenant } from '@/lib/hub/db'
+import { loadSeasonRates, loadSeasons, seasonFromRow } from '@/lib/hub/season-store'
+import { parseCopyYearBody, planSeasonCopy, scaleMoney } from '@/lib/hub/price-copy'
+
+/** Пренася сезоните от една година в следващата, заедно с цените по имоти (по желание с процент). */
+export async function POST(request: Request) {
+  const ctx = await requireTenant()
+  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  let raw: unknown
+  try { raw = await request.json() } catch { return NextResponse.json({ error: 'Невалиден JSON' }, { status: 400 }) }
+  const parsed = parseCopyYearBody(raw)
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+  const { fromYear, percent } = parsed.value
+
+  try {
+    const seasons = await loadSeasons(ctx.db, ctx.tenantId)
+    const plan = planSeasonCopy(seasons, fromYear)
+    if (plan.create.length === 0 && plan.skipped.length === 0) {
+      return NextResponse.json({ error: `Няма сезони, започващи през ${fromYear}` }, { status: 404 })
+    }
+
+    const { data: props, error: pErr } = await ctx.db.from('properties').select('id').eq('tenant_id', ctx.tenantId)
+    if (pErr) throw new Error(pErr.message)
+    const propertyIds = (props ?? []).map((p: { id: string }) => String(p.id))
+    const rates = await loadSeasonRates(ctx.db, ctx.tenantId, propertyIds)
+
+    let created = 0
+    let ratesCopied = 0
+    for (const c of plan.create) {
+      const { data, error } = await ctx.db.from('price_seasons')
+        .insert({ tenant_id: ctx.tenantId, name: c.name, start_date: c.startDate, end_date: c.endDate })
+        .select('id, name, start_date, end_date').single()
+      if (error || !data) throw new Error(error?.message ?? 'Неуспешен запис на сезон')
+      created++
+      const newId = seasonFromRow(data).id
+      const rows = propertyIds.flatMap(pid => {
+        const r = (rates[pid] ?? []).find(x => x.seasonId === c.sourceId)
+        if (!r) return []
+        return [{
+          tenant_id: ctx.tenantId, property_id: pid, season_id: newId,
+          nightly_rate: scaleMoney(r.nightlyRate, percent),
+          weekend_rate: r.weekendRate == null ? null : scaleMoney(r.weekendRate, percent),
+        }]
+      })
+      if (rows.length > 0) {
+        const { error: rErr } = await ctx.db.from('property_season_rates').insert(rows)
+        if (rErr) throw new Error(rErr.message)
+        ratesCopied += rows.length
+      }
+    }
+    return NextResponse.json({ created, ratesCopied, skipped: plan.skipped, toYear: fromYear + 1 }, { status: 201 })
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Грешка при копиране' }, { status: 500 })
+  }
+}
