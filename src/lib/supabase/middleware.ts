@@ -39,6 +39,7 @@ export async function updateSession(request: NextRequest) {
     || pathname.startsWith('/privacy')
     || pathname.startsWith('/refund-policy')
     || pathname.startsWith('/v/')
+    || pathname.startsWith('/g/')
 
   if (!user && !isAuthPage && !isPublicApi && !isPublicPage) {
     return NextResponse.redirect(new URL('/login', request.url))
