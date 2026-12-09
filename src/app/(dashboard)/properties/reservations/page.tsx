@@ -117,7 +117,7 @@ function Content() {
               <dl className="grid grid-cols-3 gap-x-4 text-right">
                 <div><dt className="text-xs text-muted-foreground">Общо</dt><dd>{r.total == null ? <span className="text-amber-500">няма сума</span> : <Money value={r.total} />}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Платено</dt><dd><Money value={r.paid} /></dd></div>
-                <div><dt className="text-xs text-muted-foreground">Остава</dt><dd><Money value={r.remaining} className={r.remaining != null && r.remaining > 0 ? 'text-amber-500' : undefined} /></dd></div>
+                <div><dt className="text-xs text-muted-foreground">Остава</dt><dd>{r.status === 'cancelled' ? <span className="text-muted-foreground">-</span> : <Money value={r.remaining} className={r.remaining != null && r.remaining > 0 ? 'text-amber-500' : undefined} />}</dd></div>
               </dl>
               <ReservationActions row={r} ctx={ctx} onChanged={reload} />
             </li>

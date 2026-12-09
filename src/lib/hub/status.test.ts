@@ -17,6 +17,10 @@ describe('status map', () => {
     expect(statusClass('blocked')).toContain('zinc')
     expect(statusClass('problem')).toContain('red')
   })
+  it('labels cancelled and expired in Bulgarian', () => {
+    expect(statusLabel('cancelled')).toBe('Отказана')
+    expect(statusLabel('expired')).toBe('Изтекла')
+  })
   it('falls back to gray for unknown', () => {
     expect(statusClass('nope')).toContain('zinc')
     expect(statusLabel('nope')).toBe('nope')
