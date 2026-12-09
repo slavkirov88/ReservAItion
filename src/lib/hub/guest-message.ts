@@ -43,3 +43,11 @@ export function buildGuestMessage(i: GuestMessageInput): string {
   lines.push('', 'Ако имате въпроси, пишете ми.')
   return lines.join('\n')
 }
+
+/** Добавя в края на съобщението личния линк на госта (празен линк не променя нищо). */
+export function appendGuestLink(text: string, link: string | null | undefined): string {
+  if (!link) return text
+  return `${text}
+
+Всичко за престоя ви (плащане, инструкции, въпроси): ${link}`
+}

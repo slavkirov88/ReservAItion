@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { BookingRefreshCard } from '@/components/properties/BookingRefreshCard'
 import { ConfirmDialog } from '@/components/properties/setup/ConfirmDialog'
-import { copyText } from '@/components/properties/setup/shared'
-import { buildGuestMessage } from '@/lib/hub/guest-message'
+import { copyText, fetchGuestLink } from '@/components/properties/setup/shared'
+import { appendGuestLink, buildGuestMessage } from '@/lib/hub/guest-message'
 import type { ListRow } from '@/lib/hub/reservation-list'
 import { EditDatesDialog } from './EditDatesDialog'
 import { MoveDialog } from './MoveDialog'
@@ -43,7 +43,13 @@ export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx:
       guestName: row.guestName, propertyName: row.propertyName, city: row.city,
       checkIn: row.checkIn, checkOut: row.checkOut, total: row.total, paid: row.paid, status: row.status,
     })
-    if (await copyText(text)) toast.success('Съобщението е копирано'); else toast.error('Не успях да копирам')
+    const link = await fetchGuestLink(row.id)
+    if (await copyText(appendGuestLink(text, link))) toast.success(link ? 'Съобщението с линк за госта е копирано' : 'Съобщението е копирано (без линк за госта)'); else toast.error('Не успях да копирам')
+  }
+
+  async function copyLink() {
+    const link = await fetchGuestLink(row.id)
+    if (link && await copyText(link)) toast.success('Линкът за госта е копиран'); else toast.error('Не успях да създам линк')
   }
 
   if (!active) return null
@@ -59,6 +65,7 @@ export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx:
         <DropdownMenuContent align="end">
           {isHold && <DropdownMenuItem onClick={() => post('paid', 'Отбелязано като платено')}>Платено</DropdownMenuItem>}
           <DropdownMenuItem onClick={copy}>Копирай за клиента</DropdownMenuItem>
+          <DropdownMenuItem onClick={copyLink}>Копирай линк за госта</DropdownMenuItem>
           <DropdownMenuItem onClick={() => setEditOpen(true)}>Промени дати</DropdownMenuItem>
           <DropdownMenuItem onClick={() => setMoveOpen(true)}>Премести в друг имот</DropdownMenuItem>
           <DropdownMenuSeparator />

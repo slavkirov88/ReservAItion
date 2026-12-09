@@ -37,3 +37,13 @@ const noopSubscribe = () => () => {}
 export function useOrigin(): string {
   return useSyncExternalStore(noopSubscribe, () => window.location.origin, () => '')
 }
+
+/** Личният линк на госта за резервация (създава се при нужда); null при грешка. */
+export async function fetchGuestLink(reservationId: string): Promise<string | null> {
+  try {
+    const r = await fetch(`/api/hub/reservations/${encodeURIComponent(reservationId)}/guest-link`, { method: 'POST' })
+    if (!r.ok) return null
+    const d = await r.json() as { token?: string }
+    return d.token ? `${window.location.origin}/g/${d.token}` : null
+  } catch { return null }
+}

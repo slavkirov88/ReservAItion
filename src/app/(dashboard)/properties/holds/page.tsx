@@ -7,12 +7,12 @@ import { EmptyState } from '@/components/properties/ui/EmptyState'
 import { Money } from '@/components/properties/ui/Money'
 import { StatusBadge } from '@/components/properties/ui/StatusBadge'
 import { ConfirmDialog } from '@/components/properties/setup/ConfirmDialog'
-import { copyText } from '@/components/properties/setup/shared'
+import { copyText, fetchGuestLink } from '@/components/properties/setup/shared'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { buildGuestMessage } from '@/lib/hub/guest-message'
+import { appendGuestLink, buildGuestMessage } from '@/lib/hub/guest-message'
 import { holdCountdown, type CountdownTone } from '@/lib/hub/hold-countdown'
 import { remainingAmount } from '@/lib/hub/booking-summary'
 import { nightsBetween } from '@/lib/hub/dates'
@@ -88,7 +88,8 @@ export default function HoldsPage() {
       checkIn: day(h.check_in_date), checkOut: day(h.check_out_date) || day(h.check_in_date),
       total: numOrNull(h.total_amount), paid: numOrNull(h.paid_amount) ?? 0, status: 'hold',
     })
-    if (await copyText(text)) toast.success('Съобщението е копирано'); else toast.error('Не успях да копирам')
+    const link = await fetchGuestLink(h.id)
+    if (await copyText(appendGuestLink(text, link))) toast.success(link ? 'Съобщението с линк за госта е копирано' : 'Съобщението е копирано (без линк за госта)'); else toast.error('Не успях да копирам')
   }
 
   return (
