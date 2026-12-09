@@ -1,5 +1,5 @@
 /** Един източник за цвят и етикет на статус в хъба. Чист модул, без React. */
-export type StatusKey = 'direct' | 'confirmed' | 'hold' | 'booking' | 'airbnb' | 'closed' | 'blocked' | 'manual' | 'problem'
+export type StatusKey = 'direct' | 'confirmed' | 'hold' | 'booking' | 'airbnb' | 'closed' | 'blocked' | 'manual' | 'problem' | 'cancelled' | 'expired'
 
 const GREEN = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
 const AMBER = 'bg-amber-500/15 text-amber-300 border-amber-500/30'
@@ -10,12 +10,12 @@ const RED = 'bg-red-500/15 text-red-300 border-red-500/30'
 
 export const STATUS_CLASS: Record<StatusKey, string> = {
   direct: GREEN, confirmed: GREEN, hold: AMBER, booking: BLUE, airbnb: ROSE,
-  closed: GRAY, blocked: GRAY, manual: GRAY, problem: RED,
+  closed: GRAY, blocked: GRAY, manual: GRAY, problem: RED, cancelled: GRAY, expired: GRAY,
 }
 
 export const STATUS_LABEL: Record<StatusKey, string> = {
   direct: 'Директна', confirmed: 'Потвърдена', hold: 'Задържана', booking: 'Booking', airbnb: 'Airbnb',
-  closed: 'Затворено', blocked: 'Блокирано', manual: 'Затворено', problem: 'Проблем',
+  closed: 'Затворено', blocked: 'Блокирано', manual: 'Затворено', problem: 'Проблем', cancelled: 'Отказана', expired: 'Изтекла',
 }
 
 export function isStatusKey(s: string): s is StatusKey {
