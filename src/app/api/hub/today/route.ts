@@ -23,7 +23,7 @@ export async function GET() {
   try {
     const [res, links, alerts, inputs] = await Promise.all([
       ctx.db.from('reservations')
-        .select('id, guest_name, status, check_in_date, check_out_date, total_amount, paid_amount, hold_expires_at, property_id')
+        .select('id, guest_name, status, check_in_date, check_out_date, total_amount, paid_amount, hold_expires_at, property_id, created_at')
         .in('status', ['confirmed', 'hold']).not('property_id', 'is', null)
         .gte('check_in_date', addDays(today, -60)),
       ctx.db.from('channel_links').select('channel, last_ok_at, fail_count, last_error, property_id'),
@@ -38,7 +38,7 @@ export async function GET() {
       .map(r => ({
         id: r.id, propertyName: propertyNames[r.property_id], guestName: r.guest_name ?? '', status: r.status,
         checkIn: String(r.check_in_date).slice(0, 10), checkOut: r.check_out_date ? String(r.check_out_date).slice(0, 10) : null,
-        totalAmount: num(r.total_amount), paidAmount: num(r.paid_amount), holdExpiresAt: r.hold_expires_at ?? null,
+        totalAmount: num(r.total_amount), paidAmount: num(r.paid_amount), holdExpiresAt: r.hold_expires_at ?? null, createdAt: r.created_at ?? null,
       }))
     const linkInputs: LinkInput[] = (links.data ?? [])
       .filter(l => propertyNames[l.property_id])

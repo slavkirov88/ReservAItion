@@ -4,6 +4,7 @@ import { MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { BookingRefreshCard } from '@/components/properties/BookingRefreshCard'
 import { ConfirmDialog } from '@/components/properties/setup/ConfirmDialog'
 import { copyText } from '@/components/properties/setup/shared'
 import { buildGuestMessage } from '@/lib/hub/guest-message'
@@ -25,7 +26,15 @@ export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx:
     setBusy(true)
     try {
       const r = await fetch(`/api/hub/reservations/${row.id}/${action}`, { method: 'POST' })
-      if (r.ok) toast.success(ok); else toast.error(await errorOf(r))
+      if (r.ok) {
+        toast.success(ok)
+        if (action === 'cancel') {
+          // Тостът живее извън реда, който изчезва от списъка след отказа
+          toast.custom(id => (
+            <BookingRefreshCard kind="cancelled" propertyName={row.propertyName} checkIn={row.checkIn} checkOut={row.checkOut} at={new Date()} onDone={() => toast.dismiss(id)} />
+          ), { duration: Infinity })
+        }
+      } else toast.error(await errorOf(r))
     } catch { toast.error('Грешка при връзката') } finally { setBusy(false); onChanged() }
   }
 

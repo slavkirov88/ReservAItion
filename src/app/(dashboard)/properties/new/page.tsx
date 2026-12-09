@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Check } from 'lucide-react'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
 import { DateRangePicker } from '@/components/properties/DateRangePicker'
+import { BookingRefreshCard } from '@/components/properties/BookingRefreshCard'
 import { PageHeader } from '@/components/properties/ui/PageHeader'
 import { Money } from '@/components/properties/ui/Money'
 import { Field } from '@/components/properties/setup/fields'
@@ -37,7 +38,7 @@ const MODES: { value: Mode; title: string; hint: string }[] = [
   { value: 'confirmed', title: 'Потвърдена', hint: 'Резервацията е сигурна веднага, датите са блокирани.' },
 ]
 
-type Saved = { id: string; text: string; mode: Mode }
+type Saved = { id: string; text: string; mode: Mode; propertyName: string; checkIn: string; checkOut: string; at: string }
 
 async function errorOf(r: Response): Promise<string> {
   try { return (await r.json()).error ?? `Грешка ${r.status}` } catch { return `Грешка ${r.status}` }
@@ -154,7 +155,7 @@ function Form() {
         total: totalNum, paid: paidNum ?? 0, deposit: depositNum, status: mode,
       })
       toast.success('Записано. Датите са блокирани.')
-      setSaved({ id: String(d.id), text, mode })
+      setSaved({ id: String(d.id), text, mode, propertyName: prop?.name ?? 'Имот', checkIn, checkOut, at: new Date().toISOString() })
     } catch { toast.error('Неуспешна заявка') } finally { setBusy(false) }
   }
 
@@ -190,6 +191,7 @@ function Form() {
             </div>
           </CardContent>
         </Card>
+        <BookingRefreshCard kind="created" propertyName={saved.propertyName} checkIn={saved.checkIn} checkOut={saved.checkOut} at={saved.at} />
       </div>
     )
   }

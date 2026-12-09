@@ -124,3 +124,30 @@ describe('deep links to the reservations list', () => {
     expect(attn([], [], [{ id: 'a1', propertyName: null, createdAt: '2026-12-08T01:00:00Z' }])[0].href).toBe('/properties/calendar')
   })
 })
+
+describe('buildAttention: booking_pending', () => {
+  const at = (min: number) => new Date(NOW.getTime() - min * 60_000).toISOString()
+  it('flags a reservation created within the last 60 minutes as info', () => {
+    const [i] = attn([res({ createdAt: at(10) })])
+    expect(i.kind).toBe('booking_pending')
+    expect(i.status).toBe('booking')
+    expect(i.id).toBe('booking_pending:r1')
+    expect(i.text).toContain('Чака Booking')
+    expect(i.text).toContain('Студио 1')
+    expect(i.href).toBe('/properties/reservations?focus=r1')
+  })
+  it('respects the 60 minute boundary', () => {
+    expect(attn([res({ createdAt: at(59) })])).toHaveLength(1)
+    expect(attn([res({ createdAt: at(60) })])).toEqual([])
+    expect(attn([res({ createdAt: at(61) })])).toEqual([])
+  })
+  it('ignores missing, invalid and cancelled', () => {
+    expect(attn([res({ createdAt: null })])).toEqual([])
+    expect(attn([res({ createdAt: 'x' })])).toEqual([])
+    expect(attn([res({ status: 'cancelled', createdAt: at(5) })])).toEqual([])
+  })
+  it('sorts after real problems', () => {
+    const items = attn([res({ id: 'a', createdAt: at(5) }), res({ id: 'b', totalAmount: null })])
+    expect(items.map(i => i.kind)).toEqual(['missing_total', 'booking_pending'])
+  })
+})
