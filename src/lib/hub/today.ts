@@ -4,6 +4,7 @@ import { formatEur, type StatusKey } from './status'
 
 export const ATTENTION_WINDOW_DAYS = 7
 export const STALE_SYNC_HOURS = 6
+export const BOOKING_PENDING_MINUTES = 60
 const H = 3_600_000
 
 export interface ResInput {
@@ -16,6 +17,7 @@ export interface ResInput {
   totalAmount: number | null
   paidAmount: number | null
   holdExpiresAt: string | null
+  createdAt?: string | null
 }
 export interface LinkInput {
   propertyName: string
@@ -26,7 +28,7 @@ export interface LinkInput {
 }
 export interface AlertInput { id: string; propertyName: string | null; createdAt: string }
 
-export type AttentionKind = 'hold_expired' | 'hold_expiring' | 'missing_total' | 'unpaid_arriving' | 'alert' | 'sync'
+export type AttentionKind = 'hold_expired' | 'hold_expiring' | 'missing_total' | 'unpaid_arriving' | 'alert' | 'sync' | 'booking_pending'
 export interface AttentionItem {
   id: string
   kind: AttentionKind
@@ -37,7 +39,7 @@ export interface AttentionItem {
 }
 
 const PRIORITY: Record<AttentionKind, number> = {
-  hold_expired: 0, alert: 1, sync: 2, hold_expiring: 3, unpaid_arriving: 4, missing_total: 5,
+  hold_expired: 0, alert: 1, sync: 2, hold_expiring: 3, unpaid_arriving: 4, missing_total: 5, booking_pending: 6,
 }
 const dm = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`
 /** Връзка към списъка с резервации, с подчертан ред. */
@@ -70,6 +72,12 @@ export function buildAttention(p: {
         items.push({ id: `hold_expired:${r.id}`, kind: 'hold_expired', status: 'problem', text: `Задържането е изтекло: ${who}. Освободи датите или го потвърди.`, actionLabel: 'Към задържаните', href: '/properties/holds' })
       } else if (left <= 24 * H) {
         items.push({ id: `hold_expiring:${r.id}`, kind: 'hold_expiring', status: 'hold', text: `Задържането изтича след ${hoursText(left)}: ${who}.`, actionLabel: 'Към резервацията', href: reservationHref(r.id) })
+      }
+    }
+    if ((r.status === 'confirmed' || r.status === 'hold') && r.createdAt) {
+      const age = p.now.getTime() - Date.parse(r.createdAt)
+      if (Number.isFinite(age) && age < BOOKING_PENDING_MINUTES * 60_000) {
+        items.push({ id: `booking_pending:${r.id}`, kind: 'booking_pending', status: 'booking', text: `Чака Booking: ${who} (${dm(r.checkIn)}). В Booking Extranet натисни Refresh connection, за да спре продажбата на тези дати веднага.`, actionLabel: 'Към резервацията', href: reservationHref(r.id) })
       }
     }
     const stillActive = (r.checkOut ?? r.checkIn) >= p.today
