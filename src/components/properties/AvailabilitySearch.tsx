@@ -97,7 +97,7 @@ function Card({ r, from, to, nights, guests, onHeld }: { r: Result; from: string
           : <p className="text-muted-foreground">Няма зададена цена</p>}
       {r.minStayWarning && <p className="text-amber-500">Под минималния престой за този имот.</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={copyText} className="rounded border px-3 py-1 hover:bg-muted">{copied ? 'Копирано' : 'Копирай за клиента'}</button>
+        <button type="button" onClick={copyText} className="rounded border px-3 py-1 hover:bg-muted">{copied ? 'Копирано' : 'Копирай съобщение за госта'}</button>
         <button type="button" onClick={() => setHoldOpen(o => !o)} className="rounded bg-primary px-3 py-1 text-primary-foreground">Задръж</button>
       </div>
       {holdOpen && (

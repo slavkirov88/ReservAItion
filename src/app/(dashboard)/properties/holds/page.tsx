@@ -134,7 +134,7 @@ export default function HoldsPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" disabled={busyId === h.id} onClick={() => act(h.id, 'paid')}>Платено</Button>
-                <Button size="sm" variant="outline" onClick={() => copy(h)}>Копирай за клиента</Button>
+                <Button size="sm" variant="outline" onClick={() => copy(h)}>Копирай съобщение за госта</Button>
                 <Button size="sm" variant="outline" disabled={busyId === h.id} onClick={() => setReleasing(h)}>Освободи</Button>
               </div>
             </CardContent>

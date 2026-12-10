@@ -57,15 +57,15 @@ export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx:
     <div className="flex items-center gap-1">
       {isHold
         ? <Button size="sm" disabled={busy} onClick={() => post('paid', 'Отбелязано като платено')}>Платено</Button>
-        : <Button size="sm" variant="outline" onClick={copy}>Копирай за клиента</Button>}
+        : <Button size="sm" variant="outline" onClick={copy}>Копирай съобщение за госта</Button>}
       <DropdownMenu>
         <DropdownMenuTrigger aria-label="Още действия" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {isHold && <DropdownMenuItem onClick={() => post('paid', 'Отбелязано като платено')}>Платено</DropdownMenuItem>}
-          <DropdownMenuItem onClick={copy}>Копирай за клиента</DropdownMenuItem>
-          <DropdownMenuItem onClick={copyLink}>Копирай линк за госта</DropdownMenuItem>
+          <DropdownMenuItem onClick={copy}>Копирай съобщение за госта</DropdownMenuItem>
+          <DropdownMenuItem onClick={copyLink}>Копирай само линка</DropdownMenuItem>
           <DropdownMenuItem onClick={() => setEditOpen(true)}>Промени дати</DropdownMenuItem>
           <DropdownMenuItem onClick={() => setMoveOpen(true)}>Премести в друг имот</DropdownMenuItem>
           <DropdownMenuSeparator />
