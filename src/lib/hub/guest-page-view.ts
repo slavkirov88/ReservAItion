@@ -86,9 +86,7 @@ export function buildGuestView(i: GuestViewInput): GuestPageModel {
   }
 }
 
-/** ?lang=bg|en има предимство, иначе по Accept-Language; по подразбиране български. */
-export function chooseLang(param: string | undefined, acceptLanguage: string | null): GuestLang {
-  if (param === 'bg' || param === 'en') return param
-  const first = (acceptLanguage ?? '').split(',')[0]?.trim().toLowerCase() ?? ''
-  return first === '' || first.startsWith('bg') ? 'bg' : 'en'
+/** Винаги първо на български; английски само с ?lang=en (бутонът горе вдясно). */
+export function chooseLang(param: string | undefined): GuestLang {
+  return param === 'en' ? 'en' : 'bg'
 }

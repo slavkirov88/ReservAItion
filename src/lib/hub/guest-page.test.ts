@@ -102,12 +102,11 @@ describe('buildGuestView', () => {
 })
 
 describe('chooseLang', () => {
-  it('параметърът е с предимство', () => { expect(chooseLang('en', 'bg-BG')).toBe('en') })
-  it('по браузъра', () => {
-    expect(chooseLang(undefined, 'bg-BG,bg;q=0.9')).toBe('bg')
-    expect(chooseLang(undefined, 'de-DE,de')).toBe('en')
-    expect(chooseLang(undefined, null)).toBe('bg')
-    expect(chooseLang('xx', 'en-US')).toBe('en')
+  it('английски само с ?lang=en', () => { expect(chooseLang('en')).toBe('en') })
+  it('иначе винаги български, независимо от браузъра', () => {
+    expect(chooseLang(undefined)).toBe('bg')
+    expect(chooseLang('bg')).toBe('bg')
+    expect(chooseLang('xx')).toBe('bg')
   })
 })
 
