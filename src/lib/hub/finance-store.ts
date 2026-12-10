@@ -44,13 +44,6 @@ export function mapFeePcts(rows: Row[]): Map<string, number | null> {
 }
 
 /** Година и месец на днешната дата: [от, до) с изключителен край. */
-export function ownerPeriods(today: string): { year: { from: string; to: string }; month: { from: string; to: string } } {
-  const y = Number(today.slice(0, 4))
-  const m = today.slice(5, 7)
-  const monthFrom = `${y}-${m}-01`
-  const nextMonth = Number(m) === 12 ? `${y + 1}-01-01` : `${y}-${String(Number(m) + 1).padStart(2, '0')}-01`
-  return { year: { from: `${y}-01-01`, to: `${y + 1}-01-01` }, month: { from: monthFrom, to: nextMonth } }
-}
 
 const LOOKBACK_DAYS = 60
 
@@ -84,21 +77,21 @@ export async function loadFinanceInput(
   }
 }
 
-export async function loadOwnerFinance(
-  db: SupabaseClient, tenantId: string, properties: { id: string; name: string }[], today: string,
-): Promise<{ year: FinanceSummary; month: FinanceSummary }> {
-  const p = ownerPeriods(today)
-  let withFee: { id: string; name: string; feePct?: number | null }[] = properties
-  if (properties.length > 0) {
-    const { data, error } = await db.from('properties').select(PROPERTY_FEE_COLUMNS)
-      .eq('tenant_id', tenantId).in('id', properties.map(x => x.id))
-    if (error) throw new Error(error.message)
-    const fees = mapFeePcts((data ?? []) as Row[])
-    withFee = properties.map(x => ({ ...x, feePct: fees.get(x.id) ?? null }))
-  }
-  const [year, month] = await Promise.all([
-    loadFinanceInput(db, tenantId, withFee, p.year.from, p.year.to),
-    loadFinanceInput(db, tenantId, withFee, p.month.from, p.month.to),
-  ])
-  return { year: summarize(year), month: summarize(month) }
+async function withFees(
+  db: SupabaseClient, tenantId: string, properties: { id: string; name: string }[],
+): Promise<{ id: string; name: string; feePct?: number | null }[]> {
+  if (properties.length === 0) return properties
+  const { data, error } = await db.from('properties').select(PROPERTY_FEE_COLUMNS)
+    .eq('tenant_id', tenantId).in('id', properties.map(x => x.id))
+  if (error) throw new Error(error.message)
+  const fees = mapFeePcts((data ?? []) as Row[])
+  return properties.map(x => ({ ...x, feePct: fees.get(x.id) ?? null }))
 }
+
+/** Отчет за собственика за един период (to е изключителна граница), с процента за управление на всеки имот. */
+export async function loadOwnerStatement(
+  db: SupabaseClient, tenantId: string, properties: { id: string; name: string }[], from: string, to: string,
+): Promise<FinanceSummary> {
+  return summarize(await loadFinanceInput(db, tenantId, await withFees(db, tenantId, properties), from, to))
+}
+

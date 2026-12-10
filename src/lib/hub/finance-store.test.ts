@@ -1,4 +1,4 @@
-import { BLOCK_COLUMNS, EXPENSE_COLUMNS, PROPERTY_FEE_COLUMNS, RESERVATION_COLUMNS, linkShowsMoney, mapBlocks, mapExpenses, mapFeePcts, mapReservations, ownerPeriods } from './finance-store'
+import { BLOCK_COLUMNS, EXPENSE_COLUMNS, PROPERTY_FEE_COLUMNS, RESERVATION_COLUMNS, linkShowsMoney, mapBlocks, mapExpenses, mapFeePcts, mapReservations } from './finance-store'
 
 describe('finance-store', () => {
   it('maps reservation rows and numeric strings', () => {
@@ -13,10 +13,6 @@ describe('finance-store', () => {
   it('maps expenses', () => {
     expect(mapExpenses([{ property_id: 'p', expense_date: '2026-06-01', category: 'water', amount: '12.3', note: 'secret' }]))
       .toEqual([{ propertyId: 'p', date: '2026-06-01', category: 'water', amount: 12.3 }])
-  })
-  it('computes year and month periods', () => {
-    expect(ownerPeriods('2026-12-08')).toEqual({ year: { from: '2026-01-01', to: '2027-01-01' }, month: { from: '2026-12-01', to: '2027-01-01' } })
-    expect(ownerPeriods('2026-03-15').month).toEqual({ from: '2026-03-01', to: '2026-04-01' })
   })
   it('selects never include PII columns', () => {
     for (const cols of [RESERVATION_COLUMNS, BLOCK_COLUMNS, EXPENSE_COLUMNS, PROPERTY_FEE_COLUMNS]) {
