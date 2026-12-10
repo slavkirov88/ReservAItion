@@ -15,6 +15,7 @@ import { GuestRegistration } from '@/components/guest/GuestRegistration'
 import { captionFor, visibleSections, type MediaItem, type MediaSection } from '@/lib/hub/guest-media'
 import { MEDIA_COLUMNS, signMedia } from '@/lib/hub/guest-media-store'
 import { APPLIANCE_COLUMNS, applianceFor, applianceFromRow, type Appliance } from '@/lib/hub/appliances'
+import { CATEGORY_LABELS, PLACE_COLUMNS, groupPlaces, normCity, placeFor, placeFromRow, type Place } from '@/lib/hub/places'
 
 // Публична страница: токенът в адреса е единственото удостоверяване. Показва само малкото име на госта.
 export const dynamic = 'force-dynamic'
@@ -119,6 +120,22 @@ export default async function GuestPage({ params, searchParams }: {
   }
   const hasApartment = mediaIn('apartment').length > 0 || appliances.length > 0
 
+  // Наоколо: местата за града на имота плюс неговите свои места (потвърдена резервация).
+  let places: Place[] = []
+  let placeMedia: (MediaItem & { ownerId: string })[] = []
+  if (allowed.has('arrival')) {
+    const city = normCity(prop?.city)
+    const scope = city ? `property_id.eq.${stay.propertyId},city.eq.${JSON.stringify(city)}` : `property_id.eq.${stay.propertyId}`
+    const { data: pRows } = await db.from('area_places').select(PLACE_COLUMNS).eq('tenant_id', stay.tenantId).or(scope).order('position')
+    places = (pRows ?? []).map(r => placeFromRow(r as Record<string, unknown>))
+    if (places.length > 0) {
+      const { data: pmRows } = await db.from('guest_media').select(MEDIA_COLUMNS).eq('tenant_id', stay.tenantId)
+        .eq('owner_type', 'place').in('owner_id', places.map(p => p.id)).order('position')
+      try { placeMedia = await signMedia(db, (pmRows ?? []) as Record<string, unknown>[]) } catch { placeMedia = [] }
+    }
+  }
+  const placeGroups = groupPlaces(places)
+
   const other = lang === 'bg' ? 'en' : 'bg'
   const shell = (children: React.ReactNode) => (
     <main className="mx-auto min-h-screen max-w-xl space-y-4 px-4 py-8 text-zinc-100">
@@ -150,6 +167,7 @@ export default async function GuestPage({ params, searchParams }: {
           { id: 'arrival', label: t.arrival, on: !!view.info },
           { id: 'access', label: t.access, on: view.access != null },
           { id: 'apartment', label: t.apartment, on: hasApartment },
+          { id: 'nearby', label: t.nearby, on: placeGroups.length > 0 },
           { id: 'rules', label: t.rules, on: !!view.info?.rules },
           { id: 'questions', label: t.questions, on: (view.info?.faq.length ?? 0) > 0 },
         ].filter(l => l.on)
@@ -239,6 +257,30 @@ export default async function GuestPage({ params, searchParams }: {
               </div>
             </div>
           )}
+        </Section>
+      )}
+
+      {placeGroups.length > 0 && (
+        <Section title={t.nearby} id="nearby">
+          {placeGroups.map(g => (
+            <div key={g.category}>
+              <p className="mb-1 text-zinc-400">{CATEGORY_LABELS[lang][g.category]}</p>
+              <div className="space-y-4">
+                {g.items.map(pl => {
+                  const txt = placeFor(pl, lang)
+                  const pics = placeMedia.filter(m => m.ownerId === pl.id)
+                  return (
+                    <div key={pl.id} className="space-y-2">
+                      <p className="font-medium text-zinc-100">{txt.name}</p>
+                      {txt.description && <Text>{txt.description}</Text>}
+                      <MediaList items={pics} lang={lang} openLabel={t.openFull} />
+                      {pl.mapUrl && <a href={pl.mapUrl} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full border border-white/20 px-3 py-1.5 text-sm">{t.openMap}</a>}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
         </Section>
       )}
 

@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const u = new URL(req.url)
   const ownerType = u.searchParams.get('ownerType')
   const ownerId = u.searchParams.get('ownerId')
-  if ((ownerType !== 'property' && ownerType !== 'appliance') || !isUuid(ownerId)) return NextResponse.json({ error: 'Невалидни параметри' }, { status: 400 })
+  if ((ownerType !== 'property' && ownerType !== 'appliance' && ownerType !== 'place') || !isUuid(ownerId)) return NextResponse.json({ error: 'Невалидни параметри' }, { status: 400 })
   const { data, error } = await ctx.db.from('guest_media').select(MEDIA_COLUMNS).eq('owner_type', ownerType).eq('owner_id', ownerId).order('position')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   try {

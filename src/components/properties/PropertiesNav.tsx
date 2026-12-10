@@ -18,7 +18,7 @@ const groups: { title: string; items: Item[] }[] = [
     ],
   },
   { title: 'Финанси', items: [{ href: '/properties/report', label: 'Отчет' }, { href: '/properties/expenses', label: 'Разходи' }] },
-  { title: 'Настройки', items: [{ href: '/properties/setup', label: 'Имоти и линкове' }] },
+  { title: 'Настройки', items: [{ href: '/properties/setup', label: 'Имоти и линкове' }, { href: '/properties/nearby', label: 'Наоколо' }] },
 ]
 
 export function PropertiesNav() {

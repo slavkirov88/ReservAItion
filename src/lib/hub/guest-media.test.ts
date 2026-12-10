@@ -18,6 +18,8 @@ describe('parseUploadRequest', () => {
       .toEqual({ ok: false, error: 'Файлът е над 50 MB. Скъси клипа до около 1 минута.' })
     expect(parseUploadRequest({ ownerType: 'property', ownerId: P, section: 'kitchen', mime: 'image/png', size: 10 }).ok).toBe(false)
     expect(parseUploadRequest({ ownerType: 'place', ownerId: P, section: 'arrival', mime: 'image/png', size: 10 }).ok).toBe(false)
+    expect(parseUploadRequest({ ownerType: 'place', ownerId: P, mime: 'image/png', size: 10 }).ok).toBe(true)
+    expect(parseUploadRequest({ ownerType: 'room', ownerId: P, mime: 'image/png', size: 10 }).ok).toBe(false)
   })
 })
 

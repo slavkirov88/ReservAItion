@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -18,6 +18,10 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
     estiEnabled: p.estiEnabled, estiFloor: s(p.estiFloor), estiRoom: s(p.estiRoom),
   })
   const [saving, setSaving] = useState(false)
+  const [cities, setCities] = useState<string[]>([])
+  useEffect(() => {
+    fetch('/api/hub/places').then(r => (r.ok ? r.json() : { cities: [] })).then((d: { cities: { label: string }[] }) => setCities(d.cities.map(c => c.label))).catch(() => {})
+  }, [])
 
   async function save() {
     setSaving(true)
@@ -45,7 +49,8 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
         </Field>
       </FieldGroup>
       <FieldGroup title="Къде е и колко побира">
-        <Field id="city" label="Град"><Input id="city" maxLength={100} value={draft.city} onChange={e => set({ city: e.target.value })} /></Field>
+        <Field id="city" label="Град"><Input id="city" list="city-options" maxLength={100} value={draft.city} onChange={e => set({ city: e.target.value })} />
+          <datalist id="city-options">{cities.map(c => <option key={c} value={c} />)}</datalist></Field>
         <Field id="capacityGuests" label="Колко души побира">
           <UnitInput id="capacityGuests" unit="гости" type="number" min={1} max={100} step={1} value={draft.capacityGuests} onChange={v => set({ capacityGuests: v })} />
         </Field>
