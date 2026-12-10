@@ -128,3 +128,15 @@
     @apply font-sans;
   }
 }
+/* Отчет на собственика при печат / PDF: бял лист, черен текст, без бутони. */
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff !important; }
+  .owner-report, .owner-report * {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #bbb !important;
+    box-shadow: none !important;
+  }
+  .owner-report section { break-inside: avoid; }
+}
