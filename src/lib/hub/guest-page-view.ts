@@ -17,6 +17,8 @@ export interface GuestViewInput {
   contentEn: GuestContent
   lang: GuestLang
   today: string
+  /** ЕСТИ: required - имотът е с ЕСТИ; cleared - гостът е изпратил регистрацията или Slav е отключил. */
+  esti?: { required: boolean; cleared: boolean }
 }
 
 export interface GuestView {
@@ -34,8 +36,10 @@ export interface GuestView {
   phone: string
   /** Само за потвърдена резервация. */
   info: { checkInTime: string; checkOutTime: string; address: string; mapUrl: string; rules: string; checkOutInfo: string; faq: FaqItem[] } | null
-  /** 'shown' - в прозореца; 'later' - потвърдена, но още рано; 'none' - не е потвърдена. */
-  accessState: 'shown' | 'later' | 'none'
+  /** 'shown' - в прозореца; 'later' - потвърдена, но още рано; 'register' - в прозореца, но чака ЕСТИ регистрация; 'none' - не е потвърдена. */
+  accessState: 'shown' | 'later' | 'register' | 'none'
+  /** Показва се формата за ЕСТИ регистрация (потвърдена резервация в имот с ЕСТИ). */
+  registration: { required: boolean; cleared: boolean } | null
   access: { entrance: string; wifiName: string; wifiPassword: string; parking: string } | null
 }
 export type GuestPageModel = GuestView | { state: 'inactive' }
@@ -54,6 +58,8 @@ export function buildGuestView(i: GuestViewInput): GuestPageModel {
     return i.content[k]
   }
   const inWindow = confirmed && i.today >= addDays(i.checkIn, -1)
+  const estiBlocks = !!i.esti?.required && !i.esti.cleared
+  const showAccess = inWindow && !estiBlocks
   const paid = i.paid ?? 0
   return {
     state: 'ok',
@@ -72,8 +78,9 @@ export function buildGuestView(i: GuestViewInput): GuestPageModel {
       checkInTime: pick('checkInTime'), checkOutTime: pick('checkOutTime'), address: pick('address'), mapUrl: i.content.mapUrl,
       rules: pick('rules'), checkOutInfo: pick('checkOutInfo'), faq: pick('faq'),
     } : null,
-    accessState: !confirmed ? 'none' : inWindow ? 'shown' : 'later',
-    access: inWindow ? {
+    accessState: !confirmed ? 'none' : !inWindow ? 'later' : estiBlocks ? 'register' : 'shown',
+    registration: confirmed && i.esti?.required ? { required: true, cleared: i.esti.cleared } : null,
+    access: showAccess ? {
       entrance: pick('entrance'), wifiName: i.content.wifiName, wifiPassword: i.content.wifiPassword, parking: pick('parking'),
     } : null,
   }
