@@ -14,6 +14,7 @@ const FIELDS: { key: TextKey; label: string; hint?: string; area?: boolean; wide
   { key: 'checkInTime', label: 'Час за настаняване', hint: 'Напр. след 15:00', group: 'arrival' },
   { key: 'checkOutTime', label: 'Час за напускане', hint: 'Напр. до 11:00', group: 'arrival' },
   { key: 'address', label: 'Адрес и как се стига', area: true, wide: true, group: 'arrival' },
+  { key: 'mapUrl', label: 'Линк към картата', hint: 'Google Maps: намери сградата → Сподели → Копирай връзката. Гостът го вижда като бутон „Отвори в картата“.', wide: true, group: 'arrival' },
   { key: 'entrance', label: 'Как се влиза (код, ключове, вход)', hint: 'Скрито, докато не стане 1 ден преди пристигане.', area: true, wide: true, group: 'access' },
   { key: 'wifiName', label: 'Wi-Fi мрежа', group: 'access' },
   { key: 'wifiPassword', label: 'Wi-Fi парола', group: 'access' },
@@ -22,7 +23,7 @@ const FIELDS: { key: TextKey; label: string; hint?: string; area?: boolean; wide
   { key: 'checkOutInfo', label: 'При напускане', hint: 'Напр. оставете ключа на масата.', area: true, wide: true, group: 'info' },
   { key: 'phone', label: 'Телефон за връзка', hint: 'С код на държавата, напр. +359888123456.', group: 'info' },
 ]
-const NOT_TRANSLATED: TextKey[] = ['wifiName', 'wifiPassword', 'phone']
+const NOT_TRANSLATED: TextKey[] = ['wifiName', 'wifiPassword', 'phone', 'mapUrl']
 const GROUPS = { arrival: 'Пристигане', access: 'Вход и Wi-Fi (само 1 ден преди пристигане)', info: 'Правила и контакт' } as const
 
 function FaqEditor({ items, onChange }: { items: FaqItem[]; onChange: (v: FaqItem[]) => void }) {

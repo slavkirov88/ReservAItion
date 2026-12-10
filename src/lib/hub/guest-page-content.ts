@@ -8,6 +8,7 @@ const schema = z.object({
   checkInTime: text(60),
   checkOutTime: text(60),
   address: text(500),
+  mapUrl: z.string().trim().max(500).refine(v => v === '' || /^https:\/\/\S+$/.test(v), 'Линкът трябва да започва с https://').default(''),
   entrance: text(3000),
   wifiName: text(100),
   wifiPassword: text(100),
@@ -23,8 +24,8 @@ export type FaqItem = z.infer<typeof faqItem>
 
 export const EMPTY_CONTENT: GuestContent = schema.parse({})
 
-/** Полета, които не се превеждат (името и паролата на Wi-Fi и телефонът са едни и същи на всеки език). */
-export const UNTRANSLATED_KEYS = ['wifiName', 'wifiPassword', 'phone'] as const
+/** Полета, които не се превеждат (линкът към картата, името и паролата на Wi-Fi и телефонът са едни и същи на всеки език). */
+export const UNTRANSLATED_KEYS = ['wifiName', 'wifiPassword', 'phone', 'mapUrl'] as const
 
 /** Празните въпроси и отговори се махат, непознатите полета се игнорират. */
 export function parseGuestContent(raw: unknown): { ok: true; value: GuestContent } | { ok: false; error: string } {
@@ -36,7 +37,10 @@ export function parseGuestContent(raw: unknown): { ok: true; value: GuestContent
     })
   }
   const p = schema.safeParse(input)
-  if (!p.success) return { ok: false, error: 'Невалидни данни за страницата на госта' }
+  if (!p.success) {
+    const bad = p.error.issues.find(i => i.path[0] === 'mapUrl')
+    return { ok: false, error: bad ? 'Линкът към картата трябва да започва с https://' : 'Невалидни данни за страницата на госта' }
+  }
   return { ok: true, value: p.data }
 }
 

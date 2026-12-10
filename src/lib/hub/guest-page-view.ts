@@ -33,7 +33,7 @@ export interface GuestView {
   money: { total: number; paid: number; left: number } | null
   phone: string
   /** Само за потвърдена резервация. */
-  info: { checkInTime: string; checkOutTime: string; address: string; rules: string; checkOutInfo: string; faq: FaqItem[] } | null
+  info: { checkInTime: string; checkOutTime: string; address: string; mapUrl: string; rules: string; checkOutInfo: string; faq: FaqItem[] } | null
   /** 'shown' - в прозореца; 'later' - потвърдена, но още рано; 'none' - не е потвърдена. */
   accessState: 'shown' | 'later' | 'none'
   access: { entrance: string; wifiName: string; wifiPassword: string; parking: string } | null
@@ -69,7 +69,7 @@ export function buildGuestView(i: GuestViewInput): GuestPageModel {
     money: i.total == null ? null : { total: i.total, paid, left: Math.max(0, round(i.total - paid)) },
     phone: i.content.phone,
     info: confirmed ? {
-      checkInTime: pick('checkInTime'), checkOutTime: pick('checkOutTime'), address: pick('address'),
+      checkInTime: pick('checkInTime'), checkOutTime: pick('checkOutTime'), address: pick('address'), mapUrl: i.content.mapUrl,
       rules: pick('rules'), checkOutInfo: pick('checkOutInfo'), faq: pick('faq'),
     } : null,
     accessState: !confirmed ? 'none' : inWindow ? 'shown' : 'later',
