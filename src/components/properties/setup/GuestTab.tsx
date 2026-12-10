@@ -6,7 +6,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import type { FaqItem, GuestContent } from '@/lib/hub/guest-page-content'
+import type { MediaItem, MediaSection } from '@/lib/hub/guest-media'
 import { Field, FieldGroup, SaveBar, useDraft } from './fields'
+import { MediaManager } from './MediaManager'
 import { errorOf, type Prop } from './shared'
 
 type TextKey = Exclude<keyof GuestContent, 'faq'>
@@ -41,7 +43,13 @@ function FaqEditor({ items, onChange }: { items: FaqItem[]; onChange: (v: FaqIte
   )
 }
 
-function GuestForm({ p, saved, savedEn, onSaved }: { p: Prop; saved: GuestContent; savedEn: GuestContent; onSaved: (c: GuestContent, en: GuestContent) => void }) {
+type Media = MediaItem & { position: number }
+const GROUP_MEDIA: Record<'arrival' | 'access' | 'info', MediaSection[]> = { arrival: ['arrival'], access: ['entrance', 'parking'], info: [] }
+
+function GuestForm({ p, saved, savedEn, onSaved, media, reloadMedia }: {
+  p: Prop; saved: GuestContent; savedEn: GuestContent; onSaved: (c: GuestContent, en: GuestContent) => void; media: Media[]; reloadMedia: () => void
+}) {
+  const mediaFor = (s: MediaSection) => <MediaManager key={s} propertyId={p.id} section={s} items={media.filter(m => m.section === s)} onChanged={reloadMedia} />
   const { draft, set, dirty } = useDraft(saved)
   const [en, setEn] = useState(savedEn)
   const [enEdited, setEnEdited] = useState(false)
@@ -74,11 +82,12 @@ function GuestForm({ p, saved, savedEn, onSaved }: { p: Prop; saved: GuestConten
   return (
     <div className="space-y-4">
       <p className="rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-        Тук пишеш само на български. При запазване автоматично се прави превод на английски. Гостът отваря страницата си от личния линк (бутон „Копирай съобщение за госта“ в Резервации).
+        Тук пишеш само на български. При запазване автоматично се прави превод на английски. Гостът отваря страницата си от личния линк (бутон „Копирай съобщение за госта“ в Резервации). Снимките и клиповете се записват веднага, без „Запази“.
       </p>
       {(['arrival', 'access', 'info'] as const).map(g => (
-        <FieldGroup key={g} title={GROUPS[g]}>{FIELDS.filter(f => f.group === g).map(bgField)}</FieldGroup>
+        <FieldGroup key={g} title={GROUPS[g]}>{FIELDS.filter(f => f.group === g).map(bgField)}{GROUP_MEDIA[g].map(mediaFor)}</FieldGroup>
       ))}
+      <FieldGroup title="Апартаментът" hint="Снимки и клипове от апартамента. Гостът ги вижда след потвърждаване.">{mediaFor('apartment')}</FieldGroup>
       <FieldGroup title="Въпроси и отговори" hint="Неща, които гостите често питат. Показват се като разгъваеми редове.">
         <FaqEditor items={draft.faq} onChange={faq => set({ faq })} />
         <div className="sm:col-span-2">
@@ -115,6 +124,16 @@ function GuestForm({ p, saved, savedEn, onSaved }: { p: Prop; saved: GuestConten
 
 export function GuestTab({ p }: { p: Prop }) {
   const [data, setData] = useState<{ c: GuestContent; en: GuestContent } | null>(null)
+  const [media, setMedia] = useState<Media[]>([])
+  const [mediaTick, setMediaTick] = useState(0)
+  useEffect(() => {
+    let cancelled = false
+    fetch(`/api/hub/media?ownerType=property&ownerId=${p.id}`)
+      .then(r => (r.ok ? r.json() : { items: [] }))
+      .then((d: { items: Media[] }) => { if (!cancelled) setMedia(d.items) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [p.id, mediaTick])
   useEffect(() => {
     let cancelled = false
     fetch(`/api/hub/properties/${p.id}/guest-page`)
@@ -126,5 +145,5 @@ export function GuestTab({ p }: { p: Prop }) {
     return () => { cancelled = true }
   }, [p.id])
   if (!data) return <p className="text-sm text-muted-foreground">Зареждане...</p>
-  return <GuestForm p={p} saved={data.c} savedEn={data.en} onSaved={(c, en) => setData({ c, en })} />
+  return <GuestForm p={p} saved={data.c} savedEn={data.en} onSaved={(c, en) => setData({ c, en })} media={media} reloadMedia={() => setMediaTick(t => t + 1)} />
 }

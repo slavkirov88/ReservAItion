@@ -12,6 +12,8 @@ import { loadGuestStay, stayColumn } from '@/lib/hub/guest-stay'
 import { ESTI_GUEST_COLUMNS, countryOptions, monthNames, personFromRow } from '@/lib/hub/esti-guest'
 import { estiCleared } from '@/lib/hub/esti-status'
 import { GuestRegistration } from '@/components/guest/GuestRegistration'
+import { captionFor, visibleSections, type MediaItem, type MediaSection } from '@/lib/hub/guest-media'
+import { MEDIA_COLUMNS, signMedia } from '@/lib/hub/guest-media-store'
 
 // Публична страница: токенът в адреса е единственото удостоверяване. Показва само малкото име на госта.
 export const dynamic = 'force-dynamic'
@@ -23,15 +25,39 @@ export const metadata: Metadata = {
 
 const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+    <section id={id} className="scroll-mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-amber-200/80">{title}</h2>
       <div className="space-y-3 text-[15px] leading-relaxed text-zinc-200">{children}</div>
     </section>
   )
 }
 const Text = ({ children }: { children: string }) => <p className="whitespace-pre-line">{children}</p>
+
+function MediaList({ items, lang, openLabel }: { items: MediaItem[]; lang: 'bg' | 'en'; openLabel: string }) {
+  if (items.length === 0) return null
+  return (
+    <div className="space-y-3">
+      {items.map(m => {
+        const cap = captionFor(m, lang)
+        return (
+          <figure key={m.id} className="space-y-1.5">
+            {m.kind === 'video'
+              ? <video src={m.url} controls playsInline preload="metadata" className="w-full rounded-xl bg-black" />
+              : (
+                <a href={m.url} target="_blank" rel="noopener noreferrer" aria-label={openLabel}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={m.url} alt={cap} loading="lazy" className="w-full rounded-xl bg-black object-cover" />
+                </a>
+              )}
+            {cap && <figcaption className="text-sm text-zinc-400">{cap}</figcaption>}
+          </figure>
+        )
+      })}
+    </div>
+  )
+}
 const Row = ({ label, value }: { label: string; value: string }) => (
   <div className="flex items-baseline justify-between gap-4"><span className="text-zinc-400">{label}</span><span className="text-right font-medium text-zinc-100">{value}</span></div>
 )
@@ -68,6 +94,16 @@ export default async function GuestPage({ params, searchParams }: {
     esti: { required: estiRequired, cleared: estiCleared(stay.estiSubmittedAt, stay.estiUnlockedAt) },
   })
 
+  // Медия само за разделите, които гостът има право да вижда; линковете изтичат след 1 час.
+  const allowed = view.state === 'ok' ? visibleSections({ confirmed: view.confirmed, accessShown: view.accessState === 'shown' }) : new Set<MediaSection>()
+  let media: MediaItem[] = []
+  if (allowed.size > 0) {
+    const { data: mRows } = await db.from('guest_media').select(MEDIA_COLUMNS).eq('tenant_id', stay.tenantId)
+      .eq('owner_type', 'property').eq('owner_id', stay.propertyId).in('section', [...allowed]).order('position')
+    try { media = await signMedia(db, (mRows ?? []) as Record<string, unknown>[]) } catch { media = [] }
+  }
+  const mediaIn = (sec: MediaSection) => media.filter(m => m.section === sec)
+
   const other = lang === 'bg' ? 'en' : 'bg'
   const shell = (children: React.ReactNode) => (
     <main className="mx-auto min-h-screen max-w-xl space-y-4 px-4 py-8 text-zinc-100">
@@ -94,6 +130,21 @@ export default async function GuestPage({ params, searchParams }: {
         {view.place && <p className="text-zinc-400">{view.place}</p>}
       </header>
 
+      {(() => {
+        const links = [
+          { id: 'arrival', label: t.arrival, on: !!view.info },
+          { id: 'access', label: t.access, on: view.access != null },
+          { id: 'apartment', label: t.apartment, on: mediaIn('apartment').length > 0 },
+          { id: 'rules', label: t.rules, on: !!view.info?.rules },
+          { id: 'questions', label: t.questions, on: (view.info?.faq.length ?? 0) > 0 },
+        ].filter(l => l.on)
+        return links.length > 1 && (
+          <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+            {links.map(l => <a key={l.id} href={`#${l.id}`} className="whitespace-nowrap rounded-full border border-white/15 px-3 py-1.5 text-sm text-zinc-200">{l.label}</a>)}
+          </nav>
+        )
+      })()}
+
       <Section title={t.stay}>
         <Row label={t.checkIn} value={dmy(view.checkIn)} />
         <Row label={t.checkOut} value={`${dmy(view.checkOut)} (${nightsText})`} />
@@ -114,14 +165,15 @@ export default async function GuestPage({ params, searchParams }: {
         </Section>
       )}
 
-      {view.info && (view.info.checkInTime || view.info.checkOutTime || view.info.address || view.info.mapUrl) && (
-        <Section title={t.arrival}>
+      {view.info && (view.info.checkInTime || view.info.checkOutTime || view.info.address || view.info.mapUrl || mediaIn('arrival').length > 0) && (
+        <Section title={t.arrival} id="arrival">
           {view.info.checkInTime && <Row label={t.checkInTime} value={view.info.checkInTime} />}
           {view.info.checkOutTime && <Row label={t.checkOutTime} value={view.info.checkOutTime} />}
           {view.info.address && <Text>{view.info.address}</Text>}
           {view.info.mapUrl && (
             <a href={view.info.mapUrl} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full bg-amber-200 px-4 py-2 text-sm font-medium text-zinc-900">{t.openMap}</a>
           )}
+          <MediaList items={mediaIn('arrival')} lang={lang} openLabel={t.openFull} />
         </Section>
       )}
 
@@ -134,9 +186,10 @@ export default async function GuestPage({ params, searchParams }: {
 
       {view.accessState === 'later' && <Section title={t.access}><Text>{t.later}</Text></Section>}
       {view.accessState === 'register' && <Section title={t.access}><Text>{t.registerFirst}</Text></Section>}
-      {view.access && (view.access.entrance || view.access.wifiName || view.access.wifiPassword || view.access.parking) && (
-        <Section title={t.access}>
+      {view.access && (view.access.entrance || view.access.wifiName || view.access.wifiPassword || view.access.parking || mediaIn('entrance').length > 0 || mediaIn('parking').length > 0) && (
+        <Section title={t.access} id="access">
           {view.access.entrance && <div><p className="text-zinc-400">{t.entrance}</p><Text>{view.access.entrance}</Text></div>}
+          <MediaList items={mediaIn('entrance')} lang={lang} openLabel={t.openFull} />
           {(view.access.wifiName || view.access.wifiPassword) && (
             <div>
               <p className="text-zinc-400">{t.wifi}</p>
@@ -145,14 +198,21 @@ export default async function GuestPage({ params, searchParams }: {
             </div>
           )}
           {view.access.parking && <div><p className="text-zinc-400">{t.parking}</p><Text>{view.access.parking}</Text></div>}
+          <MediaList items={mediaIn('parking')} lang={lang} openLabel={t.openFull} />
         </Section>
       )}
 
-      {view.info?.rules && <Section title={t.rules}><Text>{view.info.rules}</Text></Section>}
+      {mediaIn('apartment').length > 0 && (
+        <Section title={t.apartment} id="apartment">
+          <MediaList items={mediaIn('apartment')} lang={lang} openLabel={t.openFull} />
+        </Section>
+      )}
+
+      {view.info?.rules && <Section title={t.rules} id="rules"><Text>{view.info.rules}</Text></Section>}
       {view.info?.checkOutInfo && <Section title={t.leaving}><Text>{view.info.checkOutInfo}</Text></Section>}
 
       {view.info && view.info.faq.length > 0 && (
-        <Section title={t.questions}>
+        <Section title={t.questions} id="questions">
           <div className="divide-y divide-white/10">
             {view.info.faq.map((f, i) => (
               <details key={i} className="py-2">

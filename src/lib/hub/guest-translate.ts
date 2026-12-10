@@ -29,3 +29,28 @@ export async function translateContent(content: GuestContent, complete: Complete
   if (translated.faq.length !== content.faq.length) throw new Error('Преводът промени броя на въпросите')
   return translated
 }
+
+/** Превежда плосък обект с низове на английски, със същите ключове. Празните се пропускат. Хвърля при невалиден отговор. */
+export async function translateTexts<K extends string>(texts: Record<K, string>, complete: Complete): Promise<Record<K, string>> {
+  const keys = Object.keys(texts) as K[]
+  const out = {} as Record<K, string>
+  const todo: Partial<Record<K, string>> = {}
+  for (const k of keys) {
+    const v = texts[k].trim()
+    out[k] = ''
+    if (v) todo[k] = v
+  }
+  if (Object.keys(todo).length === 0) return out
+  const answer = await complete(SYSTEM, JSON.stringify(todo))
+  const start = answer.indexOf('{')
+  const end = answer.lastIndexOf('}')
+  if (start < 0 || end <= start) throw new Error('Преводът не върна JSON')
+  let parsed: Record<string, unknown>
+  try { parsed = JSON.parse(answer.slice(start, end + 1)) } catch { throw new Error('Преводът не върна валиден JSON') }
+  for (const k of Object.keys(todo) as K[]) {
+    const v = parsed[k]
+    if (typeof v !== 'string' || !v.trim()) throw new Error('Преводът пропусна текст')
+    out[k] = v.trim()
+  }
+  return out
+}
