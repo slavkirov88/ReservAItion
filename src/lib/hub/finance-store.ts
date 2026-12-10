@@ -7,7 +7,7 @@ export const RESERVATION_COLUMNS = 'property_id, status, check_in_date, check_ou
 export const BLOCK_COLUMNS = 'property_id, channel, start_date, end_date, total_amount, paid_amount, removed_at'
 export const EXPENSE_COLUMNS = 'property_id, expense_date, category, amount'
 // Само id и процент. НИКОГА owner_name или property_notes.
-export const PROPERTY_FEE_COLUMNS = 'id, management_fee_pct'
+export const PROPERTY_FEE_COLUMNS = 'id, management_fee_pct, booking_commission_pct'
 
 /** Парите се показват само на линк за собственик; чистачката не вижда никакви суми. */
 export function linkShowsMoney(kind: unknown): boolean {
@@ -43,6 +43,10 @@ export function mapFeePcts(rows: Row[]): Map<string, number | null> {
   return new Map(rows.map(r => [String(r.id), numOrNull(r.management_fee_pct)]))
 }
 
+export function mapBookingPcts(rows: Row[]): Map<string, number | null> {
+  return new Map(rows.map(r => [String(r.id), numOrNull(r.booking_commission_pct)]))
+}
+
 /** Година и месец на днешната дата: [от, до) с изключителен край. */
 
 const LOOKBACK_DAYS = 60
@@ -52,7 +56,7 @@ const LOOKBACK_DAYS = 60
  * Вика се само с id-та на имоти, вече филтрирани по tenant_id.
  */
 export async function loadFinanceInput(
-  db: SupabaseClient, tenantId: string, properties: { id: string; name: string; feePct?: number | null }[], from: string, to: string,
+  db: SupabaseClient, tenantId: string, properties: { id: string; name: string; feePct?: number | null; bookingPct?: number | null }[], from: string, to: string,
 ): Promise<FinanceInput> {
   const ids = properties.map(p => p.id)
   if (ids.length === 0) return { from, to, properties, reservations: [], blocks: [], expenses: [] }
@@ -79,13 +83,14 @@ export async function loadFinanceInput(
 
 async function withFees(
   db: SupabaseClient, tenantId: string, properties: { id: string; name: string }[],
-): Promise<{ id: string; name: string; feePct?: number | null }[]> {
+): Promise<{ id: string; name: string; feePct?: number | null; bookingPct?: number | null }[]> {
   if (properties.length === 0) return properties
   const { data, error } = await db.from('properties').select(PROPERTY_FEE_COLUMNS)
     .eq('tenant_id', tenantId).in('id', properties.map(x => x.id))
   if (error) throw new Error(error.message)
   const fees = mapFeePcts((data ?? []) as Row[])
-  return properties.map(x => ({ ...x, feePct: fees.get(x.id) ?? null }))
+  const booking = mapBookingPcts((data ?? []) as Row[])
+  return properties.map(x => ({ ...x, feePct: fees.get(x.id) ?? null, bookingPct: booking.get(x.id) ?? null }))
 }
 
 /** Отчет за собственика за един период (to е изключителна граница), с процента за управление на всеки имот. */

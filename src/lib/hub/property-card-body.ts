@@ -18,6 +18,9 @@ const schema = z.object({
     .refine(n => Math.abs(Math.round(n * 100) - n * 100) < 1e-6, 'Най-много 2 знака след запетаята')
     .nullable()
     .optional(),
+  bookingCommissionPct: z.number().finite().min(0).max(100)
+    .refine(n => Math.abs(Math.round(n * 100) - n * 100) < 1e-6, 'Най-много 2 знака след запетаята')
+    .nullable().optional(),
   propertyNotes: textOrNull(5000),
   city: textOrNull(100),
   building: textOrNull(200),
@@ -46,6 +49,7 @@ const COLUMNS: Record<keyof PropertyCardPatch, string> = {
   cleaningFee: 'cleaning_fee',
   minStay: 'min_stay',
   managementFeePct: 'management_fee_pct',
+  bookingCommissionPct: 'booking_commission_pct',
   propertyNotes: 'property_notes',
   city: 'city',
   building: 'building',
@@ -63,7 +67,7 @@ export function toDbColumns(patch: PropertyCardPatch): Record<string, unknown> {
   return out
 }
 
-export const PROPERTY_CARD_SELECT = 'owner_name, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, property_notes, city, building, capacity_guests, pets_allowed, pet_fee, pet_fee_mode'
+export const PROPERTY_CARD_SELECT = 'owner_name, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, booking_commission_pct, property_notes, city, building, capacity_guests, pets_allowed, pet_fee, pet_fee_mode'
 
 const numOrNull = (v: unknown): number | null => (v == null ? null : Number(v))
 
@@ -76,6 +80,7 @@ export function cardFromRow(r: Record<string, unknown>) {
     cleaningFee: numOrNull(r.cleaning_fee),
     minStay: numOrNull(r.min_stay),
     managementFeePct: numOrNull(r.management_fee_pct),
+    bookingCommissionPct: numOrNull(r.booking_commission_pct),
     propertyNotes: r.property_notes == null ? null : String(r.property_notes),
     city: r.city == null ? null : String(r.city),
     building: r.building == null ? null : String(r.building),

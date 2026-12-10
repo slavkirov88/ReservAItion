@@ -20,7 +20,7 @@ describe('finance-store', () => {
     }
   })
   it('fee columns are only id and percent, never owner name or notes', () => {
-    expect(PROPERTY_FEE_COLUMNS).toBe('id, management_fee_pct')
+    expect(PROPERTY_FEE_COLUMNS).toBe('id, management_fee_pct, booking_commission_pct')
   })
   it('maps fee percents from numeric strings and keeps null', () => {
     const m = mapFeePcts([{ id: 'a', management_fee_pct: '20.50' }, { id: 'b', management_fee_pct: null }])

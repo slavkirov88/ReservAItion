@@ -4,7 +4,7 @@ export type ChannelLink = { channel: 'booking' | 'airbnb'; url: string; last_ok_
 export type Prop = {
   id: string; name: string; group_label: string | null; ical_key: string; channel_links: ChannelLink[]
   ownerName: string | null; nightlyRate: number | null; weekendRate: number | null; cleaningFee: number | null
-  minStay: number | null; managementFeePct: number | null; propertyNotes: string | null
+  minStay: number | null; managementFeePct: number | null; bookingCommissionPct: number | null; propertyNotes: string | null
   city: string | null; building: string | null; capacityGuests: number | null
   petsAllowed: boolean; petFee: number | null; petFeeMode: 'stay' | 'night'
   seasonRates: { seasonId: string; nightlyRate: number; weekendRate: number | null }[]

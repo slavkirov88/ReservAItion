@@ -51,10 +51,13 @@ export interface Statement {
  * Редове на отчета. „Такса нощувки“ е само за имотите, където я има, затова при 0 се скрива.
  * Процентът на собственика е 100 минус процента на управителя.
  */
-export function buildStatement(f: FinanceTotals, feePct: number | null): Statement {
+export function buildStatement(f: FinanceTotals, feePct: number | null, bookingPct: number | null = null): Statement {
   const expenses = REPORT_CATEGORIES
     .filter(c => f.expensesByCategory[c] > 0 || (ALWAYS.includes(c) && c !== 'nightly_fee'))
-    .map(c => ({ label: EXPENSE_LABELS[c], amount: f.expensesByCategory[c] }))
+    .map(c => ({
+      label: c === 'booking_commission' && bookingPct != null ? `${EXPENSE_LABELS[c]} (${bookingPct} %)` : EXPENSE_LABELS[c],
+      amount: f.expensesByCategory[c],
+    }))
   return {
     expenses,
     expensesTotal: f.expensesTotal,
