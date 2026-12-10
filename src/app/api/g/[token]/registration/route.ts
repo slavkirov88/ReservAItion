@@ -3,6 +3,9 @@ import { serviceDb } from '@/lib/hub/db'
 import { todayInSofia } from '@/lib/hub/dates'
 import { parseEstiSubmission, personToRow } from '@/lib/hub/esti-guest'
 import { loadGuestStay, stayColumn, stayTable } from '@/lib/hub/guest-stay'
+import { sendTelegram } from '@/lib/lead-notify'
+
+const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
 
 // Публично: токенът е единственото удостоверяване. Пише само регистрацията на този престой.
 const MAX_BODY = 20_000
@@ -14,7 +17,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   if (!stay) return NextResponse.json({ error: 'not_found' }, { status: 404 })
   if (stay.status !== 'confirmed' || todayInSofia() > stay.checkOut) return NextResponse.json({ error: 'inactive' }, { status: 409 })
 
-  const { data: prop } = await db.from('properties').select('esti_enabled').eq('id', stay.propertyId).eq('tenant_id', stay.tenantId).maybeSingle()
+  const { data: prop } = await db.from('properties').select('name, esti_enabled').eq('id', stay.propertyId).eq('tenant_id', stay.tenantId).maybeSingle()
   if (prop?.esti_enabled !== true) return NextResponse.json({ error: 'not_needed' }, { status: 409 })
 
   const raw = await req.text()
@@ -40,5 +43,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
 
   const { error: upErr } = await db.from(stayTable(stay.kind)).update({ esti_submitted_at: new Date().toISOString() }).eq('id', stay.id).eq('tenant_id', stay.tenantId)
   if (upErr) return NextResponse.json({ error: 'server' }, { status: 500 })
+
+  // Известие до Slav: само имена и брой, без документи.
+  const first = stay.estiSubmittedAt == null
+  const sent = await sendTelegram(first ? 'ЕСТИ регистрацията е попълнена' : 'ЕСТИ регистрацията е променена', {
+    Имот: String(prop?.name ?? 'имот'),
+    Дати: `${dmy(stay.checkIn)} до ${dmy(stay.checkOut)}`,
+    Гости: parsed.persons.map(p => `${p.firstName} ${p.lastName}`).join(', '),
+    Брой: stay.expected != null && parsed.persons.length < stay.expected ? `${parsed.persons.length} от ${stay.expected}` : String(parsed.persons.length),
+  })
+  if (!sent) console.error('[esti] registration notice not delivered', stay.id)
   return NextResponse.json({ ok: true })
 }
