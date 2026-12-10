@@ -1,4 +1,5 @@
 import { LoginForm } from './LoginForm'
+import { safeNext } from '@/lib/app-url'
 
 export const metadata = {
   title: 'Вход — ReservAItion',
@@ -7,7 +8,7 @@ export const metadata = {
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>
+  searchParams: Promise<{ error?: string; next?: string }>
 }) {
   return (
     <main className="dark flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4">
@@ -23,7 +24,7 @@ export default function LoginPage({
 async function LoginFormWrapper({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>
+  searchParams: Promise<{ error?: string; next?: string }>
 }) {
   const params = await searchParams
   const urlError =
@@ -31,5 +32,5 @@ async function LoginFormWrapper({
       ? 'Грешка при автентикация. Моля, опитайте отново.'
       : params.error
 
-  return <LoginForm urlError={urlError} />
+  return <LoginForm urlError={urlError} next={safeNext(params.next) ?? undefined} />
 }

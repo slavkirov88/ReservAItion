@@ -1,6 +1,7 @@
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import { safeNext } from '@/lib/app-url'
 
 export async function login(formData: FormData) {
   const supabase = await createClient()
@@ -9,7 +10,7 @@ export async function login(formData: FormData) {
     password: formData.get('password') as string,
   })
   if (error) return { error: error.message }
-  redirect('/dashboard')
+  redirect(safeNext(formData.get('next')) ?? '/dashboard')
 }
 
 export async function logout() {
