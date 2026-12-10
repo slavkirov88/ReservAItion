@@ -1,4 +1,5 @@
 import { ProfileEditor } from '@/components/settings/ProfileEditor'
+import { PasswordCard } from '@/components/settings/PasswordCard'
 
 export default function ProfileSettingsPage() {
   return (
@@ -8,6 +9,7 @@ export default function ProfileSettingsPage() {
         <p className="text-muted-foreground">Основна информация за вашия хотел</p>
       </div>
       <ProfileEditor />
+      <PasswordCard />
     </div>
   )
 }
