@@ -10,6 +10,7 @@ import type { MediaItem, MediaSection } from '@/lib/hub/guest-media'
 import { Field, FieldGroup, SaveBar, useDraft } from './fields'
 import { MediaManager } from './MediaManager'
 import { AppliancesEditor } from './AppliancesEditor'
+import { PlacesEditor } from './PlacesEditor'
 import { errorOf, type Prop } from './shared'
 
 type TextKey = Exclude<keyof GuestContent, 'faq'>
@@ -90,6 +91,7 @@ function GuestForm({ p, others, saved, savedEn, onSaved, media, reloadMedia }: {
       ))}
       <FieldGroup title="Апартаментът" hint="Снимки и клипове от апартамента. Гостът ги вижда след потвърждаване.">{mediaFor('apartment')}</FieldGroup>
       <FieldGroup title="Уреди" hint="Как се ползва всеки уред. Записва се с бутона на всеки уред и се превежда автоматично."><AppliancesEditor p={p} others={others} /></FieldGroup>
+      <FieldGroup title="Наоколо: свои места" hint={p.city ? `Местата за целия град (${p.city}) се пишат в Настройки → Наоколо. Тук добавяш места само за този имот.` : 'Попълни „Град“ в Данни, за да се показват и местата за целия град. Тук добавяш места само за този имот.'}><PlacesEditor scope={{ propertyId: p.id }} /></FieldGroup>
       <FieldGroup title="Въпроси и отговори" hint="Неща, които гостите често питат. Показват се като разгъваеми редове.">
         <FaqEditor items={draft.faq} onChange={faq => set({ faq })} />
         <div className="sm:col-span-2">

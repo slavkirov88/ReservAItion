@@ -20,7 +20,7 @@ const T = {
     addGuest: '+ Добави гост', remove: 'Премахни', send: 'Изпрати', sending: 'Изпращане…', regDone: 'Благодарим! Регистрацията е получена.', edit: 'Промени',
     regLocked: 'Регистрацията е подадена. За промени се свържете с домакина.', regError: 'Нещо не е наред. Проверете полетата и опитайте пак.',
     latinHint: 'На латиница, както е в документа',
-    apartment: 'Апартаментът', openFull: 'Отвори на цял екран', appliances: 'Как се ползват уредите',
+    apartment: 'Апартаментът', openFull: 'Отвори на цял екран', appliances: 'Как се ползват уредите', nearby: 'Наоколо',
   },
   en: {
     hello: 'Hello', stay: 'Your stay', checkIn: 'Check-in', checkOut: 'Check-out',
@@ -41,7 +41,7 @@ const T = {
     addGuest: '+ Add guest', remove: 'Remove', send: 'Send', sending: 'Sending…', regDone: 'Thank you! Your registration has been received.', edit: 'Edit',
     regLocked: 'The registration has been filed. Please contact your host for changes.', regError: 'Something is wrong. Please check the fields and try again.',
     latinHint: 'In Latin letters, as in the document',
-    apartment: 'The apartment', openFull: 'Open full screen', appliances: 'How to use the appliances',
+    apartment: 'The apartment', openFull: 'Open full screen', appliances: 'How to use the appliances', nearby: 'Nearby',
   },
 } as const
 

@@ -25,16 +25,16 @@ const MIME_EXT: Record<string, { ext: string; kind: MediaKind }> = {
 }
 export const ACCEPTED_MIME = Object.keys(MIME_EXT)
 
-// Местата идват в част 3; дотогава имот (с раздел) и уред (без раздел).
+// Имот (с раздел), уред и място (без раздел).
 const ownerShape = {
-  ownerType: z.enum(['property', 'appliance']),
+  ownerType: z.enum(['property', 'appliance', 'place']),
   ownerId: z.uuid(),
   section: z.enum(MEDIA_SECTIONS).nullish(),
 }
-type OwnerFields = { ownerType: 'property' | 'appliance'; section?: MediaSection | null }
+type OwnerFields = { ownerType: OwnerType; section?: MediaSection | null }
 function checkOwner(v: OwnerFields, ctx: z.RefinementCtx) {
   if (v.ownerType === 'property' && !v.section) ctx.addIssue({ code: 'custom', path: ['section'], message: 'Избери раздел' })
-  if (v.ownerType !== 'property' && v.section) ctx.addIssue({ code: 'custom', path: ['section'], message: 'Уредът няма раздел' })
+  if (v.ownerType !== 'property' && v.section) ctx.addIssue({ code: 'custom', path: ['section'], message: 'Само имотът има раздели' })
 }
 const normSection = <V extends OwnerFields>(v: V) => ({ ...v, section: v.ownerType === 'property' ? (v.section ?? null) : null })
 

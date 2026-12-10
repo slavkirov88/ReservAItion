@@ -31,7 +31,7 @@ type Item = MediaItem & { position: number }
 
 /** Снимки и клипове за един раздел на страницата за госта. Записва веднага, без „Запази“. */
 export function MediaManager({ ownerType = 'property', ownerId, section, items, onChanged, title }: {
-  ownerType?: 'property' | 'appliance'; ownerId: string; section: MediaSection | null; items: Item[]; onChanged: () => void; title?: string
+  ownerType?: 'property' | 'appliance' | 'place'; ownerId: string; section: MediaSection | null; items: Item[]; onChanged: () => void; title?: string
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<string | null>(null)
