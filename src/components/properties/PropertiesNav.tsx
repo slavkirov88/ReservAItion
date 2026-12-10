@@ -14,6 +14,7 @@ const groups: { title: string; items: Item[] }[] = [
       { href: '/properties/new', label: 'Нова резервация' },
       { href: '/properties/holds', label: 'Задържани' },
       { href: '/properties/search', label: 'Свободни' },
+      { href: '/properties/esti', label: 'ЕСТИ' },
     ],
   },
   { title: 'Финанси', items: [{ href: '/properties/report', label: 'Отчет' }, { href: '/properties/expenses', label: 'Разходи' }] },

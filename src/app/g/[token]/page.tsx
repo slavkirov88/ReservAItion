@@ -9,6 +9,10 @@ import { contentFromDb } from '@/lib/hub/guest-page-content'
 import { buildGuestView, chooseLang } from '@/lib/hub/guest-page-view'
 import { guestText } from '@/lib/hub/guest-i18n'
 import { isGuestToken } from '@/lib/hub/guest-token'
+import { loadGuestStay, stayColumn } from '@/lib/hub/guest-stay'
+import { ESTI_GUEST_COLUMNS, countryOptions, monthNames, personFromRow } from '@/lib/hub/esti-guest'
+import { estiCleared } from '@/lib/hub/esti-status'
+import { GuestRegistration } from '@/components/guest/GuestRegistration'
 
 // Публична страница: токенът в адреса е единственото удостоверяване. Показва само малкото име на госта.
 export const dynamic = 'force-dynamic'
@@ -19,7 +23,6 @@ export const metadata: Metadata = {
 }
 
 const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
-const day = (v: unknown) => String(v).slice(0, 10)
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -45,22 +48,25 @@ export default async function GuestPage({ params, searchParams }: {
   const t = guestText(lang)
 
   const db = serviceDb()
-  const { data: r } = await db.from('reservations')
-    .select('status, check_in_date, check_out_date, guest_name, total_amount, paid_amount, hold_expires_at, property_id, tenant_id')
-    .eq('guest_token', token).maybeSingle()
-  if (!r || !r.property_id) notFound()
+  const stay = await loadGuestStay(db, token)
+  if (!stay) notFound()
 
-  const { data: prop } = await db.from('properties').select('name, city, building').eq('id', r.property_id).eq('tenant_id', r.tenant_id).maybeSingle()
-  const { data: page } = await db.from('property_guest_pages').select('content, content_en').eq('property_id', r.property_id).eq('tenant_id', r.tenant_id).maybeSingle()
+  const { data: prop } = await db.from('properties').select('name, city, building, esti_enabled').eq('id', stay.propertyId).eq('tenant_id', stay.tenantId).maybeSingle()
+  const { data: page } = await db.from('property_guest_pages').select('content, content_en').eq('property_id', stay.propertyId).eq('tenant_id', stay.tenantId).maybeSingle()
+  const estiRequired = prop?.esti_enabled === true
+  const { data: estiRows } = estiRequired
+    ? await db.from('esti_guests').select(ESTI_GUEST_COLUMNS).eq(stayColumn(stay.kind), stay.id).eq('tenant_id', stay.tenantId).order('position')
+    : { data: [] as Record<string, unknown>[] }
+  const persons = (estiRows ?? []).map(r => personFromRow(r as Record<string, unknown>))
+  const estiLocked = (estiRows ?? []).some(r => (r as Record<string, unknown>).exported_at != null)
 
-  const checkIn = day(r.check_in_date)
   const view = buildGuestView({
-    status: String(r.status), checkIn, checkOut: r.check_out_date ? day(r.check_out_date) : checkIn,
-    guestName: String(r.guest_name ?? ''), propertyName: String(prop?.name ?? ''),
+    status: stay.status, checkIn: stay.checkIn, checkOut: stay.checkOut,
+    guestName: stay.guestName || persons[0]?.firstName || '', propertyName: String(prop?.name ?? ''),
     place: [prop?.city, prop?.building].filter(Boolean).join(', ') || null,
-    total: r.total_amount == null ? null : Number(r.total_amount), paid: r.paid_amount == null ? null : Number(r.paid_amount),
-    holdExpiresAt: r.hold_expires_at ? String(r.hold_expires_at) : null,
+    total: stay.total, paid: stay.paid, holdExpiresAt: stay.holdExpiresAt,
     content: contentFromDb(page?.content), contentEn: contentFromDb(page?.content_en), lang, today: todayInSofia(),
+    esti: { required: estiRequired, cleared: estiCleared(stay.estiSubmittedAt, stay.estiUnlockedAt) },
   })
 
   const other = lang === 'bg' ? 'en' : 'bg'
@@ -120,7 +126,15 @@ export default async function GuestPage({ params, searchParams }: {
         </Section>
       )}
 
+      {view.registration && (
+        <Section title={t.regTitle}>
+          <GuestRegistration token={token} lang={lang} initial={persons} expected={stay.expected} locked={estiLocked}
+            cleared={view.registration.cleared} countries={countryOptions(lang)} months={monthNames(lang)} />
+        </Section>
+      )}
+
       {view.accessState === 'later' && <Section title={t.access}><Text>{t.later}</Text></Section>}
+      {view.accessState === 'register' && <Section title={t.access}><Text>{t.registerFirst}</Text></Section>}
       {view.access && (view.access.entrance || view.access.wifiName || view.access.wifiPassword || view.access.parking) && (
         <Section title={t.access}>
           {view.access.entrance && <div><p className="text-zinc-400">{t.entrance}</p><Text>{view.access.entrance}</Text></div>}

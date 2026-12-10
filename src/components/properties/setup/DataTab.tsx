@@ -2,6 +2,8 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { parseNumField } from '@/lib/hub/setup-view'
 import { Field, FieldGroup, SaveBar, UnitInput, useDraft } from './fields'
@@ -13,6 +15,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
   const { draft, set, dirty } = useDraft({
     ownerName: s(p.ownerName), city: s(p.city), building: s(p.building), capacityGuests: s(p.capacityGuests),
     minStay: s(p.minStay), managementFeePct: s(p.managementFeePct), bookingCommissionPct: s(p.bookingCommissionPct), propertyNotes: s(p.propertyNotes),
+    estiEnabled: p.estiEnabled, estiFloor: s(p.estiFloor), estiRoom: s(p.estiRoom),
   })
   const [saving, setSaving] = useState(false)
 
@@ -22,6 +25,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
       ownerName: draft.ownerName, city: draft.city, building: draft.building,
       capacityGuests: parseNumField(draft.capacityGuests), minStay: parseNumField(draft.minStay),
       managementFeePct: parseNumField(draft.managementFeePct), bookingCommissionPct: parseNumField(draft.bookingCommissionPct), propertyNotes: draft.propertyNotes,
+      estiEnabled: draft.estiEnabled, estiFloor: draft.estiFloor, estiRoom: draft.estiRoom,
     })
     setSaving(false)
     if (err) { toast.error(err); return }
@@ -49,6 +53,18 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
         <Field id="minStay" label="Минимален престой">
           <UnitInput id="minStay" unit="нощ" type="number" min={1} step={1} value={draft.minStay} onChange={v => set({ minStay: v })} />
         </Field>
+      </FieldGroup>
+      <FieldGroup title="ЕСТИ регистрация" hint="Гостите попълват данните си на страницата за госта. Кодът за вратата се показва след това.">
+        <div className="flex items-center gap-3 sm:col-span-2">
+          <Switch id="estiEnabled" checked={draft.estiEnabled} onCheckedChange={c => set({ estiEnabled: c })} />
+          <Label htmlFor="estiEnabled">Гостите се регистрират в ЕСТИ</Label>
+        </div>
+        {draft.estiEnabled && (
+          <>
+            <Field id="estiRoom" label="Стая/апартамент" hint="Както е в ЕСТИ."><Input id="estiRoom" maxLength={10} value={draft.estiRoom} onChange={e => set({ estiRoom: e.target.value })} /></Field>
+            <Field id="estiFloor" label="Етаж" hint="По избор."><Input id="estiFloor" maxLength={10} value={draft.estiFloor} onChange={e => set({ estiFloor: e.target.value })} /></Field>
+          </>
+        )}
       </FieldGroup>
       <FieldGroup title="Бележки">
         <Field id="propertyNotes" label="Бележки за имота" hint="Wi-Fi, уреди, правила." wide>

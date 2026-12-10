@@ -28,6 +28,9 @@ const schema = z.object({
   petsAllowed: z.boolean().optional(),
   petFee: moneyNullable,
   petFeeMode: z.enum(['stay', 'night']).optional(),
+  estiEnabled: z.boolean().optional(),
+  estiFloor: textOrNull(10),
+  estiRoom: textOrNull(10),
 })
 
 /** Само подадените полета. Липсващо = не се променя, null = изчиства. */
@@ -57,6 +60,9 @@ const COLUMNS: Record<keyof PropertyCardPatch, string> = {
   petsAllowed: 'pets_allowed',
   petFee: 'pet_fee',
   petFeeMode: 'pet_fee_mode',
+  estiEnabled: 'esti_enabled',
+  estiFloor: 'esti_floor',
+  estiRoom: 'esti_room',
 }
 
 export function toDbColumns(patch: PropertyCardPatch): Record<string, unknown> {
@@ -67,7 +73,7 @@ export function toDbColumns(patch: PropertyCardPatch): Record<string, unknown> {
   return out
 }
 
-export const PROPERTY_CARD_SELECT = 'owner_name, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, booking_commission_pct, property_notes, city, building, capacity_guests, pets_allowed, pet_fee, pet_fee_mode'
+export const PROPERTY_CARD_SELECT = 'owner_name, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, booking_commission_pct, property_notes, city, building, capacity_guests, pets_allowed, pet_fee, pet_fee_mode, esti_enabled, esti_floor, esti_room'
 
 const numOrNull = (v: unknown): number | null => (v == null ? null : Number(v))
 
@@ -88,5 +94,8 @@ export function cardFromRow(r: Record<string, unknown>) {
     petsAllowed: r.pets_allowed === true,
     petFee: numOrNull(r.pet_fee),
     petFeeMode: (r.pet_fee_mode === 'night' ? 'night' : 'stay') as 'stay' | 'night',
+    estiEnabled: r.esti_enabled === true,
+    estiFloor: r.esti_floor == null ? null : String(r.esti_floor),
+    estiRoom: r.esti_room == null ? null : String(r.esti_room),
   }
 }

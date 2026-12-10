@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { ReservationActions } from '@/components/properties/reservations/ReservationActions'
+import { EstiPanel } from '@/components/properties/reservations/EstiPanel'
 import { errorOf, type ActionContext } from '@/components/properties/reservations/shared'
 import { Money } from '@/components/properties/ui/Money'
 import { StatusBadge } from '@/components/properties/ui/StatusBadge'
@@ -87,6 +88,7 @@ function DirectDetails({ sel, ctx, onChanged }: { sel: CalendarSelection; ctx: A
         <div><dt className="text-xs text-muted-foreground">Платено</dt><dd><Money value={row.paid} /></dd></div>
         <div><dt className="text-xs text-muted-foreground">Остава</dt><dd><Money value={row.remaining} className="font-medium" /></dd></div>
       </dl>
+      <EstiPanel kind="reservation" id={row.id} />
       <ReservationActions row={row} ctx={ctx} onChanged={onChanged} />
     </div>
   )
@@ -109,7 +111,12 @@ export function CalendarSheet({ sel, ctx, onClose, onChanged }: {
             </SheetHeader>
             <div className="px-4 pb-4">
               {direct && <DirectDetails key={item.refId} sel={sel} ctx={ctx} onChanged={() => { onChanged(); onClose() }} />}
-              {external && <ExternalForm key={item.refId} item={item} onSaved={() => { onChanged(); onClose() }} />}
+              {external && (
+                <div className="space-y-4">
+                  <EstiPanel key={`esti-${item.refId}`} kind="block" id={item.refId} />
+                  <ExternalForm key={item.refId} item={item} onSaved={() => { onChanged(); onClose() }} />
+                </div>
+              )}
               {!direct && !external && <p className="text-sm text-muted-foreground">Ръчно затворена дата.</p>}
             </div>
           </>
