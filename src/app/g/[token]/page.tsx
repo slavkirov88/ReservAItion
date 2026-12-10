@@ -1,0 +1,163 @@
+import type { Metadata } from 'next'
+import { headers } from 'next/headers'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { serviceDb } from '@/lib/hub/db'
+import { todayInSofia } from '@/lib/hub/dates'
+import { formatEur } from '@/lib/hub/status'
+import { contentFromDb } from '@/lib/hub/guest-page-content'
+import { buildGuestView, chooseLang } from '@/lib/hub/guest-page-view'
+import { guestText } from '@/lib/hub/guest-i18n'
+import { isGuestToken } from '@/lib/hub/guest-token'
+
+// Публична страница: токенът в адреса е единственото удостоверяване. Показва само малкото име на госта.
+export const dynamic = 'force-dynamic'
+export const metadata: Metadata = {
+  title: 'Вашият престой · Your stay',
+  robots: { index: false, follow: false },
+  referrer: 'no-referrer',
+}
+
+const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
+const day = (v: unknown) => String(v).slice(0, 10)
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-amber-200/80">{title}</h2>
+      <div className="space-y-3 text-[15px] leading-relaxed text-zinc-200">{children}</div>
+    </section>
+  )
+}
+const Text = ({ children }: { children: string }) => <p className="whitespace-pre-line">{children}</p>
+const Row = ({ label, value }: { label: string; value: string }) => (
+  <div className="flex items-baseline justify-between gap-4"><span className="text-zinc-400">{label}</span><span className="text-right font-medium text-zinc-100">{value}</span></div>
+)
+
+export default async function GuestPage({ params, searchParams }: {
+  params: Promise<{ token: string }>
+  searchParams: Promise<{ lang?: string }>
+}) {
+  const { token } = await params
+  if (!isGuestToken(token)) notFound()
+  const sp = await searchParams
+  const lang = chooseLang(sp.lang, (await headers()).get('accept-language'))
+  const t = guestText(lang)
+
+  const db = serviceDb()
+  const { data: r } = await db.from('reservations')
+    .select('status, check_in_date, check_out_date, guest_name, total_amount, paid_amount, hold_expires_at, property_id, tenant_id')
+    .eq('guest_token', token).maybeSingle()
+  if (!r || !r.property_id) notFound()
+
+  const { data: prop } = await db.from('properties').select('name, city, building').eq('id', r.property_id).eq('tenant_id', r.tenant_id).maybeSingle()
+  const { data: page } = await db.from('property_guest_pages').select('content, content_en').eq('property_id', r.property_id).eq('tenant_id', r.tenant_id).maybeSingle()
+
+  const checkIn = day(r.check_in_date)
+  const view = buildGuestView({
+    status: String(r.status), checkIn, checkOut: r.check_out_date ? day(r.check_out_date) : checkIn,
+    guestName: String(r.guest_name ?? ''), propertyName: String(prop?.name ?? ''),
+    place: [prop?.city, prop?.building].filter(Boolean).join(', ') || null,
+    total: r.total_amount == null ? null : Number(r.total_amount), paid: r.paid_amount == null ? null : Number(r.paid_amount),
+    holdExpiresAt: r.hold_expires_at ? String(r.hold_expires_at) : null,
+    content: contentFromDb(page?.content), contentEn: contentFromDb(page?.content_en), lang, today: todayInSofia(),
+  })
+
+  const other = lang === 'bg' ? 'en' : 'bg'
+  const shell = (children: React.ReactNode) => (
+    <main className="mx-auto min-h-screen max-w-xl space-y-4 px-4 py-8 text-zinc-100">
+      <div className="flex justify-end"><Link href={`?lang=${other}`} className="rounded-full border border-white/15 px-3 py-1 text-xs text-zinc-300 hover:bg-white/5">{t.language}</Link></div>
+      {children}
+    </main>
+  )
+
+  if (view.state === 'inactive') {
+    return shell(<Section title={t.inactiveTitle}><Text>{t.inactiveText}</Text></Section>)
+  }
+
+  const nightsText = view.nights === 1 ? t.nights1 : t.nightsN(view.nights)
+  const viberNumber = view.phone.replace(/[^\d+]/g, '')
+  const holdUntil = view.holdUntil
+    ? new Date(view.holdUntil).toLocaleString(lang === 'bg' ? 'bg-BG' : 'en-GB', { timeZone: 'Europe/Sofia', dateStyle: 'medium', timeStyle: 'short' })
+    : null
+
+  return shell(
+    <>
+      <header className="space-y-1 pb-2">
+        <p className="text-sm text-amber-200/80">{t.hello}{view.firstName ? `, ${view.firstName}` : ''}!</p>
+        <h1 className="text-2xl font-semibold">{view.propertyName}</h1>
+        {view.place && <p className="text-zinc-400">{view.place}</p>}
+      </header>
+
+      <Section title={t.stay}>
+        <Row label={t.checkIn} value={dmy(view.checkIn)} />
+        <Row label={t.checkOut} value={`${dmy(view.checkOut)} (${nightsText})`} />
+      </Section>
+
+      {!view.confirmed && (
+        <Section title={t.holdTitle}>
+          {holdUntil && <Row label={t.holdUntil} value={holdUntil} />}
+          <Text>{t.holdHint}</Text>
+        </Section>
+      )}
+
+      {view.money && (
+        <Section title={t.payment}>
+          <Row label={t.total} value={formatEur(view.money.total)} />
+          <Row label={t.paid} value={formatEur(view.money.paid)} />
+          {view.money.left > 0 ? <Row label={t.left} value={formatEur(view.money.left)} /> : <p className="text-emerald-300">{t.paidAll}</p>}
+        </Section>
+      )}
+
+      {view.info && (view.info.checkInTime || view.info.checkOutTime || view.info.address) && (
+        <Section title={t.arrival}>
+          {view.info.checkInTime && <Row label={t.checkInTime} value={view.info.checkInTime} />}
+          {view.info.checkOutTime && <Row label={t.checkOutTime} value={view.info.checkOutTime} />}
+          {view.info.address && <Text>{view.info.address}</Text>}
+        </Section>
+      )}
+
+      {view.accessState === 'later' && <Section title={t.access}><Text>{t.later}</Text></Section>}
+      {view.access && (view.access.entrance || view.access.wifiName || view.access.wifiPassword || view.access.parking) && (
+        <Section title={t.access}>
+          {view.access.entrance && <div><p className="text-zinc-400">{t.entrance}</p><Text>{view.access.entrance}</Text></div>}
+          {(view.access.wifiName || view.access.wifiPassword) && (
+            <div>
+              <p className="text-zinc-400">{t.wifi}</p>
+              {view.access.wifiName && <Row label={t.wifiName} value={view.access.wifiName} />}
+              {view.access.wifiPassword && <Row label={t.wifiPassword} value={view.access.wifiPassword} />}
+            </div>
+          )}
+          {view.access.parking && <div><p className="text-zinc-400">{t.parking}</p><Text>{view.access.parking}</Text></div>}
+        </Section>
+      )}
+
+      {view.info?.rules && <Section title={t.rules}><Text>{view.info.rules}</Text></Section>}
+      {view.info?.checkOutInfo && <Section title={t.leaving}><Text>{view.info.checkOutInfo}</Text></Section>}
+
+      {view.info && view.info.faq.length > 0 && (
+        <Section title={t.questions}>
+          <div className="divide-y divide-white/10">
+            {view.info.faq.map((f, i) => (
+              <details key={i} className="py-2">
+                <summary className="cursor-pointer font-medium text-zinc-100">{f.q}</summary>
+                <p className="mt-2 whitespace-pre-line text-zinc-300">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {view.phone && (
+        <Section title={t.contact}>
+          <div className="flex flex-wrap gap-2">
+            <a href={`tel:${viberNumber}`} className="rounded-full bg-amber-200 px-4 py-2 text-sm font-medium text-zinc-900">{t.call} {view.phone}</a>
+            {viberNumber.startsWith('+') && (
+              <a href={`viber://chat?number=${encodeURIComponent(viberNumber)}`} className="rounded-full border border-white/20 px-4 py-2 text-sm">{t.viber}</a>
+            )}
+          </div>
+        </Section>
+      )}
+    </>,
+  )
+}

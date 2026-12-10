@@ -10,10 +10,11 @@ import { buttonVariants } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DataTab } from '@/components/properties/setup/DataTab'
 import { PricesTab } from '@/components/properties/setup/PricesTab'
+import { GuestTab } from '@/components/properties/setup/GuestTab'
 import { LinksTab } from '@/components/properties/setup/LinksTab'
 import { errorOf, useOrigin, type Prop, type Season } from '@/components/properties/setup/shared'
 
-const TABS = ['data', 'prices', 'links']
+const TABS = ['data', 'prices', 'guest', 'links']
 
 function PropertySettings() {
   const { id } = useParams<{ id: string }>()
@@ -61,10 +62,12 @@ function PropertySettings() {
           <TabsList>
             <TabsTrigger value="data">Данни</TabsTrigger>
             <TabsTrigger value="prices">Цени и сезони</TabsTrigger>
+            <TabsTrigger value="guest">За госта</TabsTrigger>
             <TabsTrigger value="links">Връзки</TabsTrigger>
           </TabsList>
           <TabsContent value="data" keepMounted><DataTab p={prop} onSaved={load} /></TabsContent>
           <TabsContent value="prices" keepMounted><PricesTab p={prop} seasons={seasons} others={allProps.filter(x => x.id !== prop.id)} onSaved={load} /></TabsContent>
+          <TabsContent value="guest" keepMounted><GuestTab p={prop} /></TabsContent>
           <TabsContent value="links" keepMounted><LinksTab p={prop} origin={origin} onSaved={load} /></TabsContent>
         </Tabs>
       )}

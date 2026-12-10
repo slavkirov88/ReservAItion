@@ -10,7 +10,7 @@ import { BookingRefreshCard } from '@/components/properties/BookingRefreshCard'
 import { PageHeader } from '@/components/properties/ui/PageHeader'
 import { Money } from '@/components/properties/ui/Money'
 import { Field } from '@/components/properties/setup/fields'
-import { copyText } from '@/components/properties/setup/shared'
+import { copyText, fetchGuestLink } from '@/components/properties/setup/shared'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -21,7 +21,7 @@ import { Switch } from '@/components/ui/switch'
 import { nightsBetween, todayInSofia } from '@/lib/hub/dates'
 import { formatBg, occupiedNights } from '@/lib/hub/date-range'
 import { suggestTotalDetailed, type PricingSeason } from '@/lib/hub/pricing'
-import { buildGuestMessage } from '@/lib/hub/guest-message'
+import { appendGuestLink, buildGuestMessage } from '@/lib/hub/guest-message'
 import { missingRatesHint, remainingAmount, summaryLines, validateNewReservation } from '@/lib/hub/booking-summary'
 import type { OccupancyItem } from '@/lib/hub/types'
 import { cn } from '@/lib/utils'
@@ -167,7 +167,9 @@ function Form() {
   }
 
   async function copy() {
-    if (saved && await copyText(saved.text)) toast.success('Съобщението е копирано'); else toast.error('Не успях да копирам')
+    if (!saved) return
+    const link = await fetchGuestLink(saved.id)
+    if (await copyText(appendGuestLink(saved.text, link))) toast.success(link ? 'Съобщението с линк за госта е копирано' : 'Съобщението е копирано (без линк за госта)'); else toast.error('Не успях да копирам')
   }
 
   if (saved) {
