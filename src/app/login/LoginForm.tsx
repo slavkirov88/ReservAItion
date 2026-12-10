@@ -10,7 +10,7 @@ import { login } from './actions'
 
 type ActionState = { error?: string } | undefined
 
-export function LoginForm({ urlError }: { urlError?: string }) {
+export function LoginForm({ urlError, next }: { urlError?: string; next?: string }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(
     async (_prev, formData) => {
       const result = await login(formData)
@@ -29,6 +29,7 @@ export function LoginForm({ urlError }: { urlError?: string }) {
       </CardHeader>
       <CardContent>
         <form action={formAction} className="flex flex-col gap-4">
+          {next && <input type="hidden" name="next" value={next} />}
           {errorMessage && (
             <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {errorMessage}

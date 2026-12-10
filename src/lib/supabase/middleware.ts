@@ -42,7 +42,10 @@ export async function updateSession(request: NextRequest) {
     || pathname.startsWith('/g/')
 
   if (!user && !isAuthPage && !isPublicApi && !isPublicPage) {
-    return NextResponse.redirect(new URL('/login', request.url))
+    const login = new URL('/login', request.url)
+    // Връщане към страницата след входа (линк от Телеграм към резервация).
+    if (!pathname.startsWith('/api/') && pathname !== '/dashboard') login.searchParams.set('next', pathname + request.nextUrl.search)
+    return NextResponse.redirect(login)
   }
 
   if (user && isAuthPage) {

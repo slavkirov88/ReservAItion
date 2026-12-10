@@ -6,7 +6,8 @@ const esc = (s: string) =>
 
 export async function sendTelegram(
   title: string,
-  fields: Record<string, string>
+  fields: Record<string, string>,
+  link?: { url: string; label: string }
 ): Promise<boolean> {
   // Falls back to the Staydesk bot and the manager chat already set in Vercel.
   const token = process.env.TELEGRAM_BOT_TOKEN || process.env.TRIAL_TELEGRAM_BOT_TOKEN
@@ -22,7 +23,11 @@ export async function sendTelegram(
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' }),
+      body: JSON.stringify({
+        chat_id: chatId, text, parse_mode: 'HTML',
+        // Бутон под съобщението: отваря резервацията направо в телефона.
+        ...(link ? { reply_markup: { inline_keyboard: [[{ text: link.label, url: link.url }]] } } : {}),
+      }),
       signal: AbortSignal.timeout(8000),
     })
     return res.ok

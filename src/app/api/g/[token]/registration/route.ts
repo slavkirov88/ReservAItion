@@ -3,6 +3,7 @@ import { serviceDb } from '@/lib/hub/db'
 import { todayInSofia } from '@/lib/hub/dates'
 import { parseEstiSubmission, personToRow } from '@/lib/hub/esti-guest'
 import { loadGuestStay, stayColumn, stayTable } from '@/lib/hub/guest-stay'
+import { reservationUrl } from '@/lib/app-url'
 import { sendTelegram } from '@/lib/lead-notify'
 
 const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
@@ -51,7 +52,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     Дати: `${dmy(stay.checkIn)} до ${dmy(stay.checkOut)}`,
     Гости: parsed.persons.map(p => `${p.firstName} ${p.lastName}`).join(', '),
     Брой: stay.expected != null && parsed.persons.length < stay.expected ? `${parsed.persons.length} от ${stay.expected}` : String(parsed.persons.length),
-  })
+  }, stay.kind === 'reservation' ? { url: reservationUrl(stay.id), label: 'Отвори резервацията' } : undefined)
   if (!sent) console.error('[esti] registration notice not delivered', stay.id)
   return NextResponse.json({ ok: true })
 }

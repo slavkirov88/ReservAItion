@@ -5,6 +5,7 @@ import { findClash } from '@/lib/hub/conflicts'
 import { depositMessage, holdExpiresAt } from '@/lib/hub/holds'
 import { loadOccupancy } from '@/lib/hub/occupancy-store'
 import { parseReservationBody } from '@/lib/hub/reservation-body'
+import { reservationUrl } from '@/lib/app-url'
 import { sendTelegram } from '@/lib/lead-notify'
 
 export async function POST(request: Request) {
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
     await sendTelegram(isHold ? 'Задържана резервация (24 ч)' : 'Нова потвърдена резервация', {
       Имот: String(property.name), Гост: b.guestName, Дати: `${b.checkIn} до ${b.checkOut}`,
       ...(near ? { Действие: 'Дати наближават: натисни „Import now" в Booking и „Refresh" в Airbnb за този имот.' } : {}),
-    })
+    }, { url: reservationUrl(res.id), label: 'Отвори резервацията' })
   } catch { /* известието не бива да проваля вече записаната резервация */ }
   return NextResponse.json({ id: res.id, message }, { status: 201 })
 }

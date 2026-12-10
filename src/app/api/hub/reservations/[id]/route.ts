@@ -6,6 +6,7 @@ import { findClash } from '@/lib/hub/conflicts'
 import { isUuid } from '@/lib/hub/ids'
 import { loadOccupancy } from '@/lib/hub/occupancy-store'
 import { parseReservationUpdateBody } from '@/lib/hub/reservation-update-body'
+import { LIST_SELECT, toListRow } from '@/lib/hub/reservation-list'
 
 const day = (v: unknown): string => String(v).slice(0, 10)
 const clashText = (c: { source: string; label: string; start: string; end: string }) =>
@@ -14,6 +15,20 @@ const clashText = (c: { source: string; label: string; start: string; end: strin
 async function clashFor(db: SupabaseClient, propertyId: string, checkIn: string, checkOut: string, selfId: string) {
   // Същата проверка като при създаване (POST /reservations), но без самата резервация.
   return findClash(await loadOccupancy(db, propertyId, addDays(checkIn, -1)), { start: checkIn, end: checkOut }, selfId)
+}
+
+/** Една резервация във вида на реда от списъка (мобилната страница от Телеграм линка). */
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await requireTenant()
+  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: 'Невалиден идентификатор' }, { status: 400 })
+  // RLS пази от чужди резервации
+  const { data, error } = await ctx.db.from('reservations').select(LIST_SELECT)
+    .eq('id', id).eq('tenant_id', ctx.tenantId).not('property_id', 'is', null).maybeSingle()
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (!data) return NextResponse.json({ error: 'Резервацията не е намерена' }, { status: 404 })
+  return NextResponse.json({ today: todayInSofia(), reservation: toListRow(data as Record<string, unknown>) })
 }
 
 /** Промяна на дати и/или имот на задържана или потвърдена резервация. */

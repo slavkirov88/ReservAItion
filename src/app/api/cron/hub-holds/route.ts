@@ -3,6 +3,7 @@ import { cronAuthorized } from '@/lib/hub/cron-auth'
 import { serviceDb } from '@/lib/hub/db'
 import { isExpired, reminderToSend } from '@/lib/hub/holds'
 import { propertyName } from '@/lib/hub/sync-runner'
+import { reservationUrl } from '@/lib/app-url'
 import { sendTelegram } from '@/lib/lead-notify'
 
 export const maxDuration = 60
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
       const sent = await sendTelegram('Задържане без срок', {
         Имот: name, Гост: guest, Телефон: phone, Дати: dates,
         Забележка: 'Задържането няма час на изтичане и не е пипнато. Провери го на ръка.',
-      })
+      }, { url: reservationUrl(h.id), label: 'Отвори резервацията' })
       if (!sent) console.error('[Cron] hub-holds: no-expiry alert not delivered', h.id)
       continue
     }
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
           const sent = await sendTelegram('Датите са освободени', {
             Имот: name, Гост: guest, Дати: dates, Телефон: phone,
             Забележка: 'Капарото не е получено в срок. В Booking и Airbnb ще се върнат свободни след следващото им теглене (2-3 ч).',
-          })
+          }, { url: reservationUrl(h.id), label: 'Отвори резервацията' })
           if (!sent) console.error('[Cron] hub-holds: expiry notice not delivered', h.id)
         }
         continue
@@ -63,7 +64,7 @@ export async function GET(request: Request) {
           const sent = await sendTelegram(stage === 2 ? 'СКОРО ИЗТИЧА: още няма капаро' : 'Напомняне: чакаме капаро', {
             Имот: name, Гост: guest, Телефон: phone, Дати: dates,
             Изтича: fmtExpiry.format(new Date(h.hold_expires_at)),
-          })
+          }, { url: reservationUrl(h.id), label: 'Отвори резервацията' })
           if (sent) {
             reminded++
           } else {
