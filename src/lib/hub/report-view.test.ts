@@ -1,9 +1,9 @@
 import { categoryShares, kpiSummary, reportWarnings, periodPresets, clampPct, plural } from './report-view'
 import type { FinanceGrandTotals } from './finance'
-import { EXPENSE_CATEGORIES } from './finance'
+import { REPORT_CATEGORIES } from './finance'
 
 const exp = (o: Record<string, number> = {}) =>
-  Object.fromEntries(EXPENSE_CATEGORIES.map(c => [c, o[c] ?? 0])) as FinanceGrandTotals['expensesByCategory']
+  Object.fromEntries(REPORT_CATEGORIES.map(c => [c, o[c] ?? 0])) as FinanceGrandTotals['expensesByCategory']
 
 const totals = (o: Partial<FinanceGrandTotals> = {}): FinanceGrandTotals => ({
   nights: 10, revenue: 1000, paid: 600, remaining: 400, unpriced: 0, expectedRevenue: 0,

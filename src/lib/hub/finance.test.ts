@@ -1,4 +1,4 @@
-import { buildCsv, EXPENSE_CATEGORIES, EXPENSE_LABELS, summarize } from './finance'
+import { buildCsv, EXPENSE_CATEGORIES, EXPENSE_LABELS, REPORT_CATEGORIES, summarize } from './finance'
 
 const props = [{ id: 'p1', name: 'Студио 1' }, { id: 'p2', name: 'Студио 2' }]
 const base = { from: '2026-06-01', to: '2026-07-01', properties: props, reservations: [], blocks: [], expenses: [] }
@@ -12,13 +12,36 @@ const p1 = (s: ReturnType<typeof summarize>) => s.properties.find(p => p.propert
 
 describe('constants', () => {
   it('has a Bulgarian label for every category', () => {
-    expect(EXPENSE_CATEGORIES).toHaveLength(8)
-    for (const c of EXPENSE_CATEGORIES) expect(EXPENSE_LABELS[c]).toBeTruthy()
+    expect(EXPENSE_CATEGORIES).toHaveLength(13)
+    for (const c of REPORT_CATEGORIES) expect(EXPENSE_LABELS[c]).toBeTruthy()
+    expect(EXPENSE_CATEGORIES as readonly string[]).not.toContain('booking_commission')
+    expect(REPORT_CATEGORIES.slice(0, 9).map(c => EXPENSE_LABELS[c])).toEqual([
+      'Паркинг', 'Такса нощувки', 'Реклама', 'Ток', 'Тур. данък', 'Почистване', 'Пране', 'Консумативи', 'Booking комисионна (18 %)',
+    ])
     expect(EXPENSE_LABELS.cleaning).toBe('Почистване')
   })
 })
 
 describe('summarize', () => {
+  it('adds 18 % Booking commission as an expense, only for Booking stays starting in the period', () => {
+    const s = summarize({
+      ...base,
+      properties: [{ id: 'p1', name: 'Студио 1', feePct: 40 }],
+      blocks: [
+        blk({ channel: 'booking', totalAmount: 1000 }),
+        blk({ channel: 'airbnb', startDate: '2026-06-24', endDate: '2026-06-26', totalAmount: 500 }),
+        blk({ channel: 'booking', startDate: '2026-05-28', endDate: '2026-06-02', totalAmount: 900 }),
+        blk({ channel: 'booking', startDate: '2026-06-27', endDate: '2026-06-29', totalAmount: null }),
+      ],
+      expenses: [{ propertyId: 'p1', date: '2026-06-15', category: 'parking', amount: 50 }],
+    })
+    expect(p1(s).expensesByCategory.booking_commission).toBe(180)
+    expect(p1(s).expensesByCategory.parking).toBe(50)
+    expect(p1(s).expensesTotal).toBe(230)
+    expect(p1(s).netRevenue).toBe(1270)
+    expect(p1(s).managementFee).toBe(508)
+    expect(p1(s).ownerPayout).toBe(762)
+  })
   it('counts nights of a stay that started before the period, without its money', () => {
     const s = summarize({
       ...base,
@@ -41,11 +64,11 @@ describe('summarize', () => {
   it('gives zeros for a property without data', () => {
     const s = summarize(base)
     expect(p1(s)).toMatchObject({ name: 'Студио 1', nights: 0, revenue: 0, profit: 0, occupancyPct: 0 })
-    expect(Object.keys(p1(s).expensesByCategory)).toHaveLength(8)
+    expect(Object.keys(p1(s).expensesByCategory)).toHaveLength(14)
   })
   it('counts revenue only from confirmed reservations and blocks', () => {
     const s = summarize({ ...base, reservations: [res()], blocks: [blk()] })
-    expect(p1(s)).toMatchObject({ nights: 5, revenue: 500, paid: 300, remaining: 200, profit: 500 })
+    expect(p1(s)).toMatchObject({ nights: 5, revenue: 500, paid: 300, remaining: 200, profit: 464 }) // 18 % от 200 за Booking
   })
   it('separates hold as expected revenue', () => {
     const s = summarize({ ...base, reservations: [res({ status: 'hold', totalAmount: 400 })] })
