@@ -1,28 +1,22 @@
-import { deflateRawSync } from 'node:zlib'
+import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import { countryName, type EstiPerson } from './esti-guest'
-import { ESTI_TEMPLATE } from './esti-template'
+import { ESTI_COUNTRIES } from './esti-countries'
+import { ESTI_TEMPLATE_V4 } from './esti-template-v4'
 
-// Формат на шаблона, свален от ЕСТИ (Registrations.xlsx, лист „Records“). Ако ЕСТИ поиска друго, се сменя само тук.
-export const ESTI_HEADERS = [
-  'Дата на пристигане', 'Дата на отпътуване', 'Гражданство', 'ЕГН/ЛНЧ', 'Лично име', 'Презиме', 'Фамилия',
-  'Етаж', 'Стая', 'Вид документ', 'Номер на документ',
-] as const
+// Формат: официалният образец на ЕСТИ v4.0. УИН се пише в лист „МН“ (A6), гостите в лист „Регистър“ от ред 2.
+// Проверено с качване в ЕСТИ на 10.12.2026.
 
-/** Където ЕСТИ пише държавата различно от Intl. Попълва се след тестово качване. */
-const ESTI_COUNTRY_FIX: Record<string, string> = {}
-
-export const estiCountry = (code: string) => ESTI_COUNTRY_FIX[code] ?? countryName(code, 'bg')
+export const estiCountry = (code: string) => ESTI_COUNTRIES[code] ?? countryName(code, 'bg')
 
 export interface EstiExportRow {
+  regNo: number // пореден номер на регистрацията, уникален
   person: EstiPerson
   checkIn: string // YYYY-MM-DD
   checkOut: string
   floor: string | null
   room: string | null
+  pricePerNight: number // средна цена на нощувка за този гост
 }
-
-/** Клетка: текст, число или дата (YYYY-MM-DD, записва се като истинска дата в Excel без час). */
-export type EstiCell = string | { num: number } | { date: string }
 
 /** Дни от 30.12.1899: така Excel пази датите. */
 export function excelSerial(date: string): number {
@@ -30,26 +24,41 @@ export function excelSerial(date: string): number {
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5)
 }
 
-const numOrText = (v: string | null): EstiCell => (v == null ? '' : /^\d{1,6}$/.test(v) ? { num: Number(v) } : v)
-
-export function estiCells(r: EstiExportRow): EstiCell[] {
-  const p = r.person
-  return [
-    { date: r.checkIn },
-    { date: r.checkOut },
-    estiCountry(p.citizenship),
-    '',
-    p.firstName,
-    '',
-    p.lastName,
-    numOrText(r.floor),
-    numOrText(r.room),
-    p.docType === 'passport' ? 'Паспорт' : p.docType === 'id_card' ? 'Лична карта' : '',
-    p.docNumber ?? '',
-  ]
+/** Нощувки, както ги брои формулата в образеца: поне 1. */
+export function estiNights(checkIn: string, checkOut: string): number {
+  return Math.max(1, excelSerial(checkOut) - excelSerial(checkIn))
 }
 
-// ---------- .xlsx по шаблона на ЕСТИ: zip с deflate + части от Registrations.xlsx ----------
+/** Клетка в лист „Регистър“: колона, стил от образеца и стойност. */
+export type EstiCell = { col: string; style: number } & ({ text: string } | { num: number })
+
+// Стилове на колоните в образеца: 19 число, 20 текст, 21 общ, 22 цена, 42 дата (yyyy/mm/dd).
+export function estiCells(r: EstiExportRow): EstiCell[] {
+  const p = r.person
+  const out: EstiCell[] = []
+  const text = (col: string, style: number, v: string | null | undefined) => { if (v) out.push({ col, style, text: v }) }
+  const num = (col: string, style: number, v: number) => out.push({ col, style, num: v })
+  num('A', 19, r.regNo)
+  num('B', 42, excelSerial(r.checkIn)) // дата на регистрация = пристигане
+  text('D', 20, p.egn)
+  text('E', 20, p.firstName)
+  text('G', 20, p.lastName)
+  num('H', 42, excelSerial(p.birthDate))
+  text('I', 21, p.sex === 'F' ? 'Жена' : 'Мъж')
+  text('J', 21, p.docType === 'passport' ? 'Паспорт' : p.docType === 'id_card' ? 'Лична карта' : null)
+  text('K', 20, p.docNumber)
+  text('L', 21, estiCountry(p.citizenship))
+  if (r.floor != null && /^-?\d{1,3}$/.test(r.floor.trim())) num('M', 19, Number(r.floor.trim()))
+  text('N', 20, r.room?.trim())
+  num('O', 42, excelSerial(r.checkIn))
+  num('Q', 42, excelSerial(r.checkOut))
+  text('T', 21, 'Не') // туристически пакет
+  num('U', 22, Math.round(Math.max(0, r.pricePerNight) * 100) / 100)
+  text('V', 21, 'Не') // анулирана
+  return out
+}
+
+// ---------- .xlsx: образецът се разархивира, сменят се три части и се архивира отново ----------
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256)
@@ -125,62 +134,107 @@ export function zipFiles(files: { name: string; data: Uint8Array }[]): Uint8Arra
   return out
 }
 
+/** Частите на zip архив в реда им (централната директория). */
+export function unzipFiles(zip: Uint8Array): { name: string; data: Uint8Array }[] {
+  const v = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
+  let end = zip.length - 22
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--
+  if (end < 0) throw new Error('zip: няма край на архива')
+  const count = v.getUint16(end + 10, true)
+  let pos = v.getUint32(end + 16, true)
+  const dec = new TextDecoder()
+  const out: { name: string; data: Uint8Array }[] = []
+  for (let i = 0; i < count; i++) {
+    if (v.getUint32(pos, true) !== 0x02014b50) throw new Error('zip: повреден архив')
+    const method = v.getUint16(pos + 10, true)
+    const compSize = v.getUint32(pos + 20, true)
+    const nameLen = v.getUint16(pos + 28, true)
+    const extraLen = v.getUint16(pos + 30, true)
+    const commentLen = v.getUint16(pos + 32, true)
+    const localOff = v.getUint32(pos + 42, true)
+    const name = dec.decode(zip.subarray(pos + 46, pos + 46 + nameLen))
+    const dataOff = localOff + 30 + v.getUint16(localOff + 26, true) + v.getUint16(localOff + 28, true)
+    const raw = zip.subarray(dataOff, dataOff + compSize)
+    out.push({ name, data: method === 8 ? new Uint8Array(inflateRawSync(raw)) : new Uint8Array(raw) })
+    pos += 46 + nameLen + extraLen + commentLen
+  }
+  return out
+}
+
 const xmlEscape = (s: string) => s
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-function colName(i: number): string {
-  let s = ''
-  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s
-  return s
+const MN_SHEET = 'xl/worksheets/sheet1.xml' // „МН“
+const REGISTER_SHEET = 'xl/worksheets/sheet2.xml' // „Регистър“
+const STRINGS = 'xl/sharedStrings.xml'
+/** Редовете 2..2033 в образеца имат формулата за нощувки в колона S. */
+export const ESTI_MAX_ROWS = 2032
+
+let templateCache: { name: string; data: Uint8Array }[] | null = null
+function template() {
+  templateCache ??= unzipFiles(new Uint8Array(Buffer.from(ESTI_TEMPLATE_V4, 'base64')))
+  return templateCache
 }
 
-/** Лист „Records“ като в шаблона: първият ред е заглавие (стил 1), текстът е в sharedStrings, датите са числа със стил 2. */
-export function buildXlsx(rows: EstiCell[][]): Uint8Array {
-  const T = ESTI_TEMPLATE
-  const strings: string[] = []
-  const index = new Map<string, number>()
-  const sid = (v: string) => {
-    let i = index.get(v)
-    if (i === undefined) { i = strings.length; strings.push(v); index.set(v, i) }
+/** Файлът за качване: образецът v4.0 с УИН на мястото за настаняване и гостите. */
+export function buildEstiFile(uin: string, rows: EstiExportRow[]): Uint8Array {
+  if (!uin.trim()) throw new Error('Липсва УИН на мястото за настаняване')
+  if (rows.length > ESTI_MAX_ROWS) throw new Error(`Най-много ${ESTI_MAX_ROWS} гости в един файл`)
+  const dec = new TextDecoder()
+  const enc = new TextEncoder()
+  const files = template().map(f => ({ ...f }))
+  const get = (name: string) => {
+    const f = files.find(x => x.name === name)
+    if (!f) throw new Error(`Образецът на ЕСТИ няма ${name}`)
+    return f
+  }
+
+  // Новите текстове се добавят след тези на образеца.
+  const sstFile = get(STRINGS)
+  let sst = dec.decode(sstFile.data)
+  const m = sst.match(/count="(\d+)" uniqueCount="(\d+)"/)
+  if (!m) throw new Error('Образецът на ЕСТИ: sharedStrings без брой')
+  const base = Number(m[2])
+  const added: string[] = []
+  const addedIndex = new Map<string, number>()
+  let uses = 0
+  const sid = (t: string) => {
+    uses++
+    let i = addedIndex.get(t)
+    if (i === undefined) { i = base + added.length; added.push(t); addedIndex.set(t, i) }
     return i
   }
-  const width = Math.max(1, ...rows.map(r => r.length))
-  const sheetRows = rows.map((r, ri) => {
-    const cells = r.map((v, ci) => {
-      const ref = `${colName(ci)}${ri + 1}`
-      if (typeof v === 'string') {
-        if (v === '') return ''
-        return `<c r="${ref}"${ri === 0 ? ' s="1"' : ''} t="s"><v>${sid(v)}</v></c>`
-      }
-      if ('date' in v) return `<c r="${ref}" s="2"><v>${excelSerial(v.date)}</v></c>`
-      return `<c r="${ref}"><v>${v.num}</v></c>`
-    }).join('')
-    return `<row r="${ri + 1}" spans="1:${width}">${cells}</row>`
-  }).join('')
-  const sheet = T.sheetHead
-    + `<dimension ref="A1:${colName(width - 1)}${Math.max(1, rows.length)}"/>`
-    + T.sheetViews + `<sheetData>${sheetRows}</sheetData>` + T.sheetTail
-  const sst = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-    + `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${strings.length}" uniqueCount="${strings.length}">`
-    + strings.map(s => `<si><t xml:space="preserve">${xmlEscape(s)}</t></si>`).join('') + '</sst>'
-  const enc = new TextEncoder()
-  // Редът на частите е като в шаблона.
-  const files: [string, string][] = [
-    ['[Content_Types].xml', T.contentTypes],
-    ['_rels/.rels', T.rels],
-    ['xl/workbook.xml', T.workbook],
-    ['xl/_rels/workbook.xml.rels', T.workbookRels],
-    ['xl/worksheets/sheet1.xml', sheet],
-    ['xl/theme/theme1.xml', T.theme],
-    ['xl/styles.xml', T.styles],
-    ['xl/sharedStrings.xml', sst],
-    ['docProps/core.xml', T.core],
-    ['docProps/app.xml', T.app],
-  ]
-  return zipFiles(files.map(([name, xml]) => ({ name, data: enc.encode(xml) })))
-}
+  const cellXml = (ref: string, c: EstiCell) => 'text' in c
+    ? `<c r="${ref}" s="${c.style}" t="s"><v>${sid(c.text)}</v></c>`
+    : `<c r="${ref}" s="${c.style}"><v>${c.num}</v></c>`
 
-export function buildEstiFile(rows: EstiExportRow[]): Uint8Array {
-  return buildXlsx([[...ESTI_HEADERS], ...rows.map(estiCells)])
+  // МН: УИН в A6.
+  const mnFile = get(MN_SHEET)
+  const mn = dec.decode(mnFile.data)
+  if (!mn.includes('<c r="A6" s="25"/>')) throw new Error('Образецът на ЕСТИ: липсва клетка A6 в „МН“')
+  mnFile.data = enc.encode(mn.replace('<c r="A6" s="25"/>', cellXml('A6', { col: 'A', style: 25, text: uin.trim() })))
+
+  // Регистър: клетките A..R преди формулата в S, T..V след нея. Формулата остава, с изчислена стойност.
+  const regFile = get(REGISTER_SHEET)
+  let reg = dec.decode(regFile.data)
+  rows.forEach((row, i) => {
+    const n = i + 2
+    const re = new RegExp(`(<row r="${n}" [^>]*>)(<c r="S${n}"[^>]*>.*?</c>)(</row>)`)
+    const found = reg.match(re)
+    if (!found) throw new Error(`Образецът на ЕСТИ: няма ред ${n}`)
+    const cells = estiCells(row)
+    const before = cells.filter(c => c.col < 'S').map(c => cellXml(`${c.col}${n}`, c)).join('')
+    const after = cells.filter(c => c.col > 'S').map(c => cellXml(`${c.col}${n}`, c)).join('')
+    const nights = estiNights(row.checkIn, row.checkOut)
+    const formula = found[2].replace(' t="str"', '').replace('<v/>', `<v>${nights}</v>`)
+    reg = reg.replace(re, () => `${found[1]}${before}${formula}${after}${found[3]}`)
+  })
+  regFile.data = enc.encode(reg)
+
+  sst = sst.replace(/count="\d+" uniqueCount="\d+"/, `count="${Number(m[1]) + uses}" uniqueCount="${base + added.length}"`)
+    .replace('</sst>', added.map(t => `<si><t xml:space="preserve">${xmlEscape(t)}</t></si>`).join('') + '</sst>')
+  sstFile.data = enc.encode(sst)
+
+  return zipFiles(files)
 }

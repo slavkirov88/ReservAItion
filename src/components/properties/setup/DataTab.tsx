@@ -15,7 +15,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
   const { draft, set, dirty } = useDraft({
     ownerName: s(p.ownerName), city: s(p.city), building: s(p.building), capacityGuests: s(p.capacityGuests),
     minStay: s(p.minStay), managementFeePct: s(p.managementFeePct), bookingCommissionPct: s(p.bookingCommissionPct), propertyNotes: s(p.propertyNotes),
-    estiEnabled: p.estiEnabled, estiFloor: s(p.estiFloor), estiRoom: s(p.estiRoom),
+    estiEnabled: p.estiEnabled, estiFloor: s(p.estiFloor), estiRoom: s(p.estiRoom), estiUin: s(p.estiUin),
   })
   const [saving, setSaving] = useState(false)
   const [cities, setCities] = useState<string[]>([])
@@ -29,7 +29,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
       ownerName: draft.ownerName, city: draft.city, building: draft.building,
       capacityGuests: parseNumField(draft.capacityGuests), minStay: parseNumField(draft.minStay),
       managementFeePct: parseNumField(draft.managementFeePct), bookingCommissionPct: parseNumField(draft.bookingCommissionPct), propertyNotes: draft.propertyNotes,
-      estiEnabled: draft.estiEnabled, estiFloor: draft.estiFloor, estiRoom: draft.estiRoom,
+      estiEnabled: draft.estiEnabled, estiFloor: draft.estiFloor, estiRoom: draft.estiRoom, estiUin: draft.estiUin,
     })
     setSaving(false)
     if (err) { toast.error(err); return }
@@ -66,6 +66,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
         </div>
         {draft.estiEnabled && (
           <>
+            <Field id="estiUin" label="УИН в ЕСТИ" hint="Уникален идентификатор на мястото за настаняване, напр. ПИ-0ДУ-А1Ч-А0." wide><Input id="estiUin" maxLength={40} value={draft.estiUin} onChange={e => set({ estiUin: e.target.value })} /></Field>
             <Field id="estiRoom" label="Стая/апартамент" hint="Както е в ЕСТИ."><Input id="estiRoom" maxLength={10} value={draft.estiRoom} onChange={e => set({ estiRoom: e.target.value })} /></Field>
             <Field id="estiFloor" label="Етаж" hint="По избор."><Input id="estiFloor" maxLength={10} value={draft.estiFloor} onChange={e => set({ estiFloor: e.target.value })} /></Field>
           </>

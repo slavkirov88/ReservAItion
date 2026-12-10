@@ -3,20 +3,20 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { guestText } from '@/lib/hub/guest-i18n'
 import type { GuestLang } from '@/lib/hub/guest-page-view'
-import { ESTI_ERROR_TEXT, MAX_ESTI_PERSONS, type EstiErrorCode, type EstiFieldError, type EstiPerson } from '@/lib/hub/esti-guest'
+import { ESTI_ERROR_TEXT, MAX_ESTI_PERSONS, egnInfo, type EstiErrorCode, type EstiFieldError, type EstiPerson } from '@/lib/hub/esti-guest'
 
-type Draft = { firstName: string; lastName: string; day: string; month: string; year: string; sex: '' | 'M' | 'F'; citizenship: string; docType: 'passport' | 'id_card'; docNumber: string }
+type Draft = { firstName: string; lastName: string; day: string; month: string; year: string; sex: '' | 'M' | 'F'; citizenship: string; egn: string; docType: 'passport' | 'id_card'; docNumber: string }
 
-const empty = (): Draft => ({ firstName: '', lastName: '', day: '', month: '', year: '', sex: '', citizenship: 'BG', docType: 'passport', docNumber: '' })
+const empty = (): Draft => ({ firstName: '', lastName: '', day: '', month: '', year: '', sex: '', citizenship: 'BG', egn: '', docType: 'passport', docNumber: '' })
 const fromPerson = (p: EstiPerson): Draft => ({
   firstName: p.firstName, lastName: p.lastName, year: p.birthDate.slice(0, 4), month: String(Number(p.birthDate.slice(5, 7))), day: String(Number(p.birthDate.slice(8, 10))),
-  sex: p.sex, citizenship: p.citizenship, docType: p.docType ?? 'passport', docNumber: p.docNumber ?? '',
+  sex: p.sex, citizenship: p.citizenship, egn: p.egn ?? '', docType: p.docType ?? 'passport', docNumber: p.docNumber ?? '',
 })
 const toBody = (d: Draft) => ({
   firstName: d.firstName, lastName: d.lastName, sex: d.sex,
   birthDate: d.year && d.month && d.day ? `${d.year}-${d.month.padStart(2, '0')}-${d.day.padStart(2, '0')}` : '',
   citizenship: d.citizenship,
-  ...(d.citizenship === 'BG' ? {} : { docType: d.docType, docNumber: d.docNumber }),
+  ...(d.citizenship === 'BG' ? { egn: d.egn.trim() } : { docType: d.docType, docNumber: d.docNumber }),
 })
 
 const input = 'w-full rounded-lg border border-white/15 bg-zinc-900 px-3 py-2 text-[15px] text-zinc-100 outline-none focus:border-amber-200/70'
@@ -46,6 +46,14 @@ export function GuestRegistration({ token, lang, initial, expected, locked, clea
   }, [])
 
   const set = (i: number, patch: Partial<Draft>) => setRows(rs => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  // От валидно ЕГН попълваме датата на раждане и пола.
+  const setEgn = (i: number, value: string) => {
+    const egn = value.replace(/\D/g, '').slice(0, 10)
+    const info = egnInfo(egn)
+    set(i, info
+      ? { egn, sex: info.sex, year: info.birthDate.slice(0, 4), month: String(Number(info.birthDate.slice(5, 7))), day: String(Number(info.birthDate.slice(8, 10))) }
+      : { egn })
+  }
   const errOf = (i: number, field: string): string | null => {
     const e = errors.find(x => x.person === i && x.field === field)
     return e ? errText[e.code as EstiErrorCode] ?? errText.invalid : null
@@ -117,6 +125,14 @@ export function GuestRegistration({ token, lang, initial, expected, locked, clea
               </div>
             </div>
             {foreign && <p className="-mt-1 text-xs text-zinc-500">{t.latinHint}</p>}
+            {!foreign && (
+              <div>
+                <label className={label} htmlFor={`e${i}`}>{t.egn}</label>
+                <input id={`e${i}`} className={input} inputMode="numeric" autoComplete="off" maxLength={10} value={r.egn} onChange={e => setEgn(i, e.target.value)} />
+                <p className="mt-1 text-xs text-zinc-500">{t.egnHint}</p>
+                <Err i={i} f="egn" />
+              </div>
+            )}
             <div>
               <span className={label}>{t.birthDate}</span>
               <div className="grid grid-cols-[1fr_2fr_1.3fr] gap-2">

@@ -21,7 +21,12 @@ export async function POST(req: Request) {
     if (all.length === 0) return NextResponse.json({ error: 'Няма неподадени гости' }, { status: 404 })
     const items = all.filter(i => i.checkIn <= today)
     if (items.length === 0) return NextResponse.json({ error: 'Избраните гости още не са пристигнали. ЕСТИ приема само настанени гости.' }, { status: 409 })
-    const bytes = buildEstiFile(items.map(i => i.exportRow))
+    // Един файл = едно място за настаняване в ЕСТИ (УИН в листа „МН“).
+    const noUin = items.find(i => !i.uin)
+    if (noUin) return NextResponse.json({ error: `Попълни „УИН в ЕСТИ“ за ${noUin.propertyName} (Имоти → Данни).` }, { status: 409 })
+    const uins = new Set(items.map(i => i.uin))
+    if (uins.size > 1) return NextResponse.json({ error: 'Избери гости само от едно място за настаняване (един УИН). ЕСТИ приема отделен файл за всяко.' }, { status: 409 })
+    const bytes = buildEstiFile(items[0].uin as string, items.map(i => i.exportRow))
     return new NextResponse(Buffer.from(bytes), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
