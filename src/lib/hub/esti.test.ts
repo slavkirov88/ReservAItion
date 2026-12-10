@@ -1,37 +1,34 @@
 import { contentFromDb } from './guest-page-content'
 import { buildGuestView, type GuestViewInput } from './guest-page-view'
-import { countryName, parseEstiSubmission, personFromRow, personToRow } from './esti-guest'
+import { countryName, egnInfo, parseEstiSubmission, personFromRow, personToRow } from './esti-guest'
 import { estiStatus } from './esti-status'
-import { inflateRawSync } from 'node:zlib'
-import { buildEstiFile, buildXlsx, crc32, estiCells, excelSerial, ESTI_HEADERS } from './esti-export'
+import { buildEstiFile, crc32, estiCells, estiCountry, estiNights, excelSerial, unzipFiles, type EstiExportRow } from './esti-export'
 
-/** Чете zip (deflate) и връща частите като текст. */
-function unzip(bytes: Uint8Array): Record<string, string> {
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const end = bytes.length - 22
-  const count = v.getUint16(end + 10, true)
-  let p = v.getUint32(end + 16, true)
-  const out: Record<string, string> = {}
-  for (let i = 0; i < count; i++) {
-    const size = v.getUint32(p + 20, true), nameLen = v.getUint16(p + 28, true), off = v.getUint32(p + 42, true)
-    const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen))
-    const start = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true)
-    out[name] = new TextDecoder().decode(inflateRawSync(bytes.subarray(start, start + size)))
-    p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true)
-  }
-  return out
-}
-
-const bgGuest = { firstName: ' Иван ', lastName: 'Петров', birthDate: '1985-03-02', sex: 'M', citizenship: 'BG' }
+const bgGuest = { firstName: ' Иван ', lastName: 'Петров', birthDate: '1985-03-02', sex: 'M', citizenship: 'BG', egn: '8503021226' }
 const deGuest = { firstName: 'Anna', lastName: 'Müller', birthDate: '1990-11-30', sex: 'F', citizenship: 'de', docType: 'passport', docNumber: 'c01x 00t47' }
 
 describe('parseEstiSubmission', () => {
-  it('приема българин с 4 полета и чужденец с документ', () => {
+  it('приема българин с ЕГН и чужденец с документ', () => {
     const r = parseEstiSubmission({ persons: [bgGuest, deGuest] })
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r.persons[0]).toEqual({ firstName: 'Иван', lastName: 'Петров', birthDate: '1985-03-02', sex: 'M', citizenship: 'BG', docType: null, docNumber: null })
-    expect(r.persons[1]).toMatchObject({ citizenship: 'DE', docType: 'passport', docNumber: 'C01X00T47' })
+    expect(r.persons[0]).toEqual({ firstName: 'Иван', lastName: 'Петров', birthDate: '1985-03-02', sex: 'M', citizenship: 'BG', egn: '8503021226', docType: null, docNumber: null })
+    expect(r.persons[1]).toMatchObject({ citizenship: 'DE', egn: null, docType: 'passport', docNumber: 'C01X00T47' })
+  })
+  it('ЕГН: задължително, контролна цифра, съвпадение с датата и пола', () => {
+    const codeOf = (g: object) => { const r = parseEstiSubmission({ persons: [g] }); return r.ok ? null : r.errors.find(e => e.field === 'egn')?.code }
+    expect(codeOf({ ...bgGuest, egn: '' })).toBe('required')
+    expect(codeOf({ ...bgGuest, egn: '8503021227' })).toBe('bad_egn')
+    expect(codeOf({ ...bgGuest, egn: '8503021231' })).toBe('egn_mismatch') // жена
+    expect(codeOf({ ...bgGuest, birthDate: '1985-03-03' })).toBe('egn_mismatch')
+    expect(codeOf(bgGuest)).toBeNull()
+  })
+  it('egnInfo: века и пола', () => {
+    expect(egnInfo('8503021226')).toEqual({ birthDate: '1985-03-02', sex: 'M' })
+    expect(egnInfo('8503021231')).toEqual({ birthDate: '1985-03-02', sex: 'F' })
+    expect(egnInfo('0545123453')).toEqual({ birthDate: '2005-05-12', sex: 'F' })
+    expect(egnInfo('9962310013')).toBeNull() // месец 22 не съществува
+    expect(egnInfo('85030212')).toBeNull()
   })
   it('българинът няма документ, дори да е подаден', () => {
     const r = parseEstiSubmission({ persons: [{ ...bgGuest, docType: 'passport', docNumber: '123' }] })
@@ -123,40 +120,61 @@ describe('buildGuestView с ЕСТИ', () => {
 })
 
 describe('esti-export', () => {
-  it('дата като число на Excel', () => {
+  const row: EstiExportRow = {
+    regNo: 7,
+    person: { firstName: 'Anna', lastName: 'Müller', birthDate: '1990-11-30', sex: 'F', citizenship: 'DE', egn: null, docType: 'passport', docNumber: 'C01X' },
+    checkIn: '2027-07-10', checkOut: '2027-07-14', floor: '2', room: '5А', pricePerNight: 33.333,
+  }
+  const text = (b: Uint8Array) => Object.fromEntries(unzipFiles(b).map(f => [f.name, new TextDecoder().decode(f.data)]))
+
+  it('дата като число на Excel и нощувки', () => {
     expect(excelSerial('1900-03-01')).toBe(61)
     expect(excelSerial('2027-01-03')).toBe(46390)
+    expect(estiNights('2027-07-10', '2027-07-14')).toBe(4)
+    expect(estiNights('2027-07-10', '2027-07-10')).toBe(1)
   })
-  it('колони в реда на шаблона', () => {
-    const cells = estiCells({
-      person: { firstName: 'Anna', lastName: 'Müller', birthDate: '1990-11-30', sex: 'F', citizenship: 'DE', docType: 'passport', docNumber: 'C01X' },
-      checkIn: '2027-07-10', checkOut: '2027-07-14', floor: '2', room: '5А',
-    })
-    expect(cells).toHaveLength(ESTI_HEADERS.length)
-    expect(cells).toEqual([{ date: '2027-07-10' }, { date: '2027-07-14' }, 'Германия', '', 'Anna', '', 'Müller', { num: 2 }, '5А', 'Паспорт', 'C01X'])
+  it('държавите са с имената на ЕСТИ', () => {
+    expect(estiCountry('BG')).toBe('България')
+    expect(estiCountry('US')).toBe('САЩ')
+    expect(estiCountry('MK')).toBe('Северна Македония')
+  })
+  it('клетките на реда в колоните на образеца v4.0', () => {
+    const cells = estiCells(row)
+    expect(cells.map(c => c.col).join('')).toBe('ABEGHIJKLMNOQTUV')
+    expect(cells).toContainEqual({ col: 'A', style: 19, num: 7 })
+    expect(cells).toContainEqual({ col: 'H', style: 42, num: excelSerial('1990-11-30') })
+    expect(cells).toContainEqual({ col: 'I', style: 21, text: 'Жена' })
+    expect(cells).toContainEqual({ col: 'L', style: 21, text: 'Германия' })
+    expect(cells).toContainEqual({ col: 'U', style: 22, num: 33.33 })
+    const bg = estiCells({ ...row, floor: 'партер', person: { ...row.person, citizenship: 'BG', egn: '8503021226', docType: null, docNumber: null } })
+    expect(bg).toContainEqual({ col: 'D', style: 20, text: '8503021226' })
+    expect(bg.map(c => c.col)).not.toContain('J')
+    expect(bg.map(c => c.col)).not.toContain('M')
   })
   it('crc32', () => {
     expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926)
   })
-  it('xlsx по шаблона на ЕСТИ', () => {
-    const bytes = buildXlsx([['А & <б>', ''], [{ date: '2027-01-03' }, 'y', { num: 5 }]])
-    const view = new DataView(bytes.buffer)
-    expect(view.getUint32(0, true)).toBe(0x04034b50)
-    expect(view.getUint16(8, true)).toBe(8)
-    const parts = unzip(bytes)
-    expect(Object.keys(parts)).toEqual(['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/worksheets/sheet1.xml', 'xl/theme/theme1.xml', 'xl/styles.xml', 'xl/sharedStrings.xml', 'docProps/core.xml', 'docProps/app.xml'])
-    expect(parts['xl/workbook.xml']).toContain('<sheet name="Records"')
-    expect(parts['xl/styles.xml']).toContain('formatCode="dd.mm.yyyy"')
-    expect(parts['xl/sharedStrings.xml']).toContain('А &amp; &lt;б&gt;')
-    const sheet = parts['xl/worksheets/sheet1.xml']
-    expect(sheet).toContain('<c r="A1" s="1" t="s"><v>0</v></c>')
-    expect(sheet).not.toContain('<c r="B1"')
-    expect(sheet).toContain('<c r="A2" s="2"><v>46390</v></c>')
-    expect(sheet).toContain('<c r="C2"><v>5</v></c>')
-    expect(sheet).toContain('<dimension ref="A1:C2"/>')
-    const all = Object.values(parts).join('')
-    expect(all).not.toMatch(/Users|Downloads|lastModifiedBy/)
-    const file = unzip(buildEstiFile([]))
-    expect(file['xl/sharedStrings.xml']).toContain('Номер на документ')
+  it('файлът е образецът с УИН и гостите', () => {
+    const bytes = buildEstiFile('ПИ-0ДУ-А1Ч-А0', [row, { ...row, regNo: 8, person: { ...row.person, firstName: 'A & <b>' } }])
+    expect(new DataView(bytes.buffer).getUint32(0, true)).toBe(0x04034b50)
+    const parts = text(bytes)
+    expect(parts['xl/workbook.xml']).toContain('<sheet name="Регистър"')
+    const sst = parts['xl/sharedStrings.xml']
+    const strings = [...sst.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => m[1].replace(/<[^>]+>/g, ''))
+    const sid = (t: string) => strings.indexOf(t)
+    expect(sid('ПИ-0ДУ-А1Ч-А0')).toBeGreaterThan(0)
+    expect(sst).toContain('A &amp; &lt;b&gt;')
+    expect(parts['xl/worksheets/sheet1.xml']).toContain(`<c r="A6" s="25" t="s"><v>${sid('ПИ-0ДУ-А1Ч-А0')}</v></c>`)
+    const reg = parts['xl/worksheets/sheet2.xml']
+    expect(reg).toContain(`<c r="A2" s="19"><v>7</v></c><c r="B2" s="42"><v>${excelSerial('2027-07-10')}</v></c>`)
+    expect(reg).toContain(`<c r="A3" s="19"><v>8</v></c>`)
+    expect(reg).toMatch(/<c r="S2" s="24"><f>IF\(.*?<\/f><v>4<\/v><\/c><c r="T2" s="21" t="s">/)
+    expect(reg).toMatch(/<c r="S3" s="24"><f t="shared" ref="S3:S66" si="0">.*?<\/f><v>4<\/v><\/c>/)
+    expect(reg).toContain('<c r="S4" s="24" t="str"><f t="shared" si="0"/><v/></c>') // празните редове са както в образеца
+    const count = sst.match(/uniqueCount="(\d+)"/)?.[1]
+    expect(Number(count)).toBe(strings.length)
+  })
+  it('без УИН няма файл', () => {
+    expect(() => buildEstiFile(' ', [row])).toThrow('УИН')
   })
 })
