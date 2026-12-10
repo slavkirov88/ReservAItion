@@ -7,6 +7,7 @@ import { loadCleaningInputs, loadOccupancy } from '@/lib/hub/occupancy-store'
 import { linkShowsMoney, loadOwnerStatement } from '@/lib/hub/finance-store'
 import { loadSeasons } from '@/lib/hub/season-store'
 import { formatEur } from '@/lib/hub/status'
+import { PrintButton } from '@/components/owner/PrintButton'
 import { buildStatement, fmtDay, ownerPeriods, periodText, pickPeriod, type Statement } from '@/lib/hub/owner-view'
 import { isValidToken, jobTitle, ownerRows, parseWeek, prepText } from '@/lib/hub/cleaner-view'
 
@@ -93,14 +94,18 @@ export default async function SharedPage({ params, searchParams }: {
     : null
 
   return (
-    <main className="mx-auto max-w-xl space-y-5 px-4 py-8">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{link.label || 'Отчет за собственика'}</h1>
-        {chosen && <p className="text-sm text-muted-foreground">{chosen.label}: {periodText(chosen)}</p>}
+    <main className="owner-report mx-auto max-w-xl space-y-5 px-4 py-8 print:max-w-none print:p-0">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold">{link.label || 'Отчет за собственика'}</h1>
+          {chosen && <p className="text-sm text-muted-foreground">{chosen.label}: {periodText(chosen)}</p>}
+          <p className="hidden text-xs print:block">Изготвен на {fmtDay(today)}</p>
+        </div>
+        {summary && <PrintButton />}
       </header>
 
       {chosen && (
-        <nav className="flex flex-wrap gap-2" aria-label="Период">
+        <nav className="flex flex-wrap gap-2 print:hidden" aria-label="Период">
           {periods.map(p => (
             <a key={p.key} href={`?period=${p.key}`} aria-current={p.key === chosen.key ? 'page' : undefined}
               className={`rounded-full border px-3 py-1 text-sm ${p.key === chosen.key ? 'border-amber-200 bg-amber-200 font-medium text-zinc-900' : 'border-white/15 text-zinc-300 hover:bg-white/5'}`}>
@@ -116,9 +121,9 @@ export default async function SharedPage({ params, searchParams }: {
       {summary && summary.properties.length > 1 && (
         <StatementCard title="Общо за всички имоти" st={buildStatement(summary.totals, null)} total />
       )}
-      {summary && <p className="text-xs text-muted-foreground">Данните са към момента на отваряне. Презаредете страницата за най-новото. Booking комисионната се смята от сумата на резервациите от Booking.</p>}
+      {summary && <p className="text-xs text-muted-foreground print:hidden">Данните са към момента на отваряне. Презаредете страницата за най-новото. Booking комисионната се смята от сумата на резервациите от Booking.</p>}
 
-      <section className="space-y-3">
+      <section className="space-y-3 print:hidden">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-200/80">Заетост през следващите 90 дни</h2>
         {perProp.map(p => (
           <div key={p.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
