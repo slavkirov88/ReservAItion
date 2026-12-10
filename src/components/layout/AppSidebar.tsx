@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -114,34 +115,39 @@ function NavLinks({ onNavigate, isAdmin }: { onNavigate?: () => void; isAdmin?: 
   )
 }
 
-function SidebarContent({ isAdmin }: { isAdmin?: boolean }) {
+function SidebarContent({ isAdmin, onNavigate }: { isAdmin?: boolean; onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 px-6 py-5 border-b border-border">
         <Bot className="h-6 w-6 text-primary" />
         <span className="font-semibold text-lg">ReservAItion</span>
       </div>
-      <NavLinks isAdmin={isAdmin} />
+      <NavLinks isAdmin={isAdmin} onNavigate={onNavigate} />
     </div>
   )
 }
 
 export function AppSidebar({ isAdmin }: { isAdmin?: boolean }) {
   return (
-    <>
-      <aside className="hidden md:flex w-64 flex-col border-r border-border bg-card h-screen sticky top-0">
-        <SidebarContent isAdmin={isAdmin} />
-      </aside>
-      <Sheet>
-        <SheetTrigger
-          render={<Button variant="ghost" size="icon" className="md:hidden" />}
-        >
-          <Menu className="h-5 w-5" />
-        </SheetTrigger>
-        <SheetContent side="left" className="w-64 p-0">
-          <SidebarContent isAdmin={isAdmin} />
-        </SheetContent>
-      </Sheet>
-    </>
+    <aside className="hidden md:flex w-64 flex-col border-r border-border bg-card h-dvh sticky top-0">
+      <SidebarContent isAdmin={isAdmin} />
+    </aside>
+  )
+}
+
+/** Менюто на телефона: бутонът е в горната лента и менюто се затваря след избор. */
+export function MobileNav({ isAdmin }: { isAdmin?: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        render={<Button variant="ghost" size="icon" className="-ml-2 md:hidden" aria-label="Меню" />}
+      >
+        <Menu className="h-5 w-5" />
+      </SheetTrigger>
+      <SheetContent side="left" className="w-72 max-w-[85vw] p-0">
+        <SidebarContent isAdmin={isAdmin} onNavigate={() => setOpen(false)} />
+      </SheetContent>
+    </Sheet>
   )
 }
