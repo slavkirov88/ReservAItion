@@ -143,3 +143,22 @@ describe('appendGuestLink', () => {
     expect(appendGuestLink('Здравейте', null)).toBe('Здравейте')
   })
 })
+
+describe('mapUrl', () => {
+  it('приема https линк и празно, отказва друго', () => {
+    const ok = parseGuestContent({ mapUrl: ' https://maps.app.goo.gl/abc ' })
+    expect(ok.ok && ok.value.mapUrl).toBe('https://maps.app.goo.gl/abc')
+    expect(parseGuestContent({ mapUrl: '' }).ok).toBe(true)
+    expect(parseGuestContent({ mapUrl: 'javascript:alert(1)' })).toEqual({ ok: false, error: 'Линкът към картата трябва да започва с https://' })
+    expect(parseGuestContent({ mapUrl: 'http://x.y' }).ok).toBe(false)
+  })
+  it('вижда се при потвърдена, не се превежда', async () => {
+    const c = contentFromDb({ address: 'ул. Морска 5', mapUrl: 'https://maps.app.goo.gl/abc' })
+    const v = buildGuestView({ ...base, content: c, contentEn: EMPTY_CONTENT, lang: 'en' })
+    expect(v.state === 'ok' && v.info?.mapUrl).toBe('https://maps.app.goo.gl/abc')
+    const sent = jest.fn().mockResolvedValue('{"address":"5 Morska St"}')
+    const out = await translateContent(c, sent)
+    expect(JSON.parse(sent.mock.calls[0][1]).mapUrl).toBeUndefined()
+    expect(out.mapUrl).toBe('https://maps.app.goo.gl/abc')
+  })
+})

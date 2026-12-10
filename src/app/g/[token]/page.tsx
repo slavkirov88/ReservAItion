@@ -109,11 +109,14 @@ export default async function GuestPage({ params, searchParams }: {
         </Section>
       )}
 
-      {view.info && (view.info.checkInTime || view.info.checkOutTime || view.info.address) && (
+      {view.info && (view.info.checkInTime || view.info.checkOutTime || view.info.address || view.info.mapUrl) && (
         <Section title={t.arrival}>
           {view.info.checkInTime && <Row label={t.checkInTime} value={view.info.checkInTime} />}
           {view.info.checkOutTime && <Row label={t.checkOutTime} value={view.info.checkOutTime} />}
           {view.info.address && <Text>{view.info.address}</Text>}
+          {view.info.mapUrl && (
+            <a href={view.info.mapUrl} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full bg-amber-200 px-4 py-2 text-sm font-medium text-zinc-900">{t.openMap}</a>
+          )}
         </Section>
       )}
 

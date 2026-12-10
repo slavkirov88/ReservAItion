@@ -24,7 +24,7 @@ export async function translateContent(content: GuestContent, complete: Complete
   if (start < 0 || end <= start) throw new Error('Преводът не върна JSON')
   let parsed: unknown
   try { parsed = JSON.parse(answer.slice(start, end + 1)) } catch { throw new Error('Преводът не върна валиден JSON') }
-  const translated = contentFromDb({ ...(parsed as object), wifiName: content.wifiName, wifiPassword: content.wifiPassword, phone: content.phone })
+  const translated = contentFromDb({ ...(parsed as object), wifiName: content.wifiName, wifiPassword: content.wifiPassword, phone: content.phone, mapUrl: content.mapUrl })
   // Брой въпроси и отговори трябва да съвпада, иначе преводът е неизползваем
   if (translated.faq.length !== content.faq.length) throw new Error('Преводът промени броя на въпросите')
   return translated
