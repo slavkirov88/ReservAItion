@@ -4,8 +4,11 @@ import { serviceDb } from '@/lib/hub/db'
 import { addDays, mondayOf, todayInSofia } from '@/lib/hub/dates'
 import { buildCleaningSchedule } from '@/lib/hub/cleaning'
 import { loadCleaningInputs, loadOccupancy } from '@/lib/hub/occupancy-store'
-import { EXPENSE_LABELS, REPORT_CATEGORIES, type FinanceSummary, type FinanceTotals } from '@/lib/hub/finance'
-import { linkShowsMoney, loadOwnerFinance } from '@/lib/hub/finance-store'
+import { BOOKING_COMMISSION_PCT } from '@/lib/hub/finance'
+import { linkShowsMoney, loadOwnerStatement } from '@/lib/hub/finance-store'
+import { loadSeasons } from '@/lib/hub/season-store'
+import { formatEur } from '@/lib/hub/status'
+import { buildStatement, fmtDay, ownerPeriods, periodText, pickPeriod, type Statement } from '@/lib/hub/owner-view'
 import { isValidToken, jobTitle, ownerRows, parseWeek, prepText } from '@/lib/hub/cleaner-view'
 
 // Публична страница: токенът в адреса е единственото удостоверяване.
@@ -21,11 +24,11 @@ const DOW = ['неделя', 'понеделник', 'вторник', 'сряд
 
 export default async function SharedPage({ params, searchParams }: {
   params: Promise<{ token: string }>
-  searchParams: Promise<{ week?: string }>
+  searchParams: Promise<{ week?: string; period?: string }>
 }) {
   const { token } = await params
   if (!isValidToken(token)) notFound()
-  const { week } = await searchParams
+  const { week, period } = await searchParams
   const db = serviceDb()
   const { data: link } = await db.from('hub_links').select('tenant_id, kind, label, property_ids, group_label').eq('token', token).single()
   if (!link) notFound()
@@ -76,70 +79,94 @@ export default async function SharedPage({ params, searchParams }: {
     )
   }
 
-  // собственик: заетост за следващите 90 дни, само дати
-  const from = todayInSofia()
+  // собственик: отчет за избрания период + заетост за следващите 90 дни (само дати)
+  const today = todayInSofia()
   const perProp = await Promise.all(ids.map(async id => ({
     id,
-    rows: ownerRows((await loadOccupancy(db, id, from)).filter(i => i.start < addDays(from, 90))),
+    rows: ownerRows((await loadOccupancy(db, id, today)).filter(i => i.start < addDays(today, 90))),
   })))
   // Пари: само за линк на собственик, само за имотите на линка и неговия наемател.
-  const finance = linkShowsMoney(link.kind)
-    ? await loadOwnerFinance(db, link.tenant_id as string, ids.map(id => ({ id, name: names.get(id) ?? '' })), from)
+  const showMoney = linkShowsMoney(link.kind)
+  const periods = showMoney ? ownerPeriods(today, await loadSeasons(db, link.tenant_id as string)) : []
+  const chosen = showMoney ? pickPeriod(periods, period) : null
+  const summary = chosen
+    ? await loadOwnerStatement(db, link.tenant_id as string, ids.map(id => ({ id, name: names.get(id) ?? '' })), chosen.from, chosen.to)
     : null
+
   return (
-    <main className="mx-auto max-w-xl p-4 space-y-4">
-      <h1 className="text-xl font-bold">{link.label || 'Заетост'}</h1>
-      {perProp.map(p => (
-        <section key={p.id} className="rounded-lg border p-3">
-          <h2 className="font-semibold">{names.get(p.id)}</h2>
-          {p.rows.length === 0 && <p className="text-sm text-gray-400">Свободен през следващите 90 дни</p>}
-          <ul className="text-sm">{p.rows.map((r, index) => <li key={`${index}_${r.start}_${r.end}`}>{r.start} до {r.end}: заето</li>)}</ul>
-        </section>
-      ))}
-      {finance && (
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold">Приходи и разходи</h2>
-          <FinanceBlock title={`Година ${finance.year.from.slice(0, 4)}`} s={finance.year} />
-          <FinanceBlock title={`Месец ${finance.month.from.slice(0, 7)}`} s={finance.month} />
-        </section>
+    <main className="mx-auto max-w-xl space-y-5 px-4 py-8">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold">{link.label || 'Отчет за собственика'}</h1>
+        {chosen && <p className="text-sm text-muted-foreground">{chosen.label}: {periodText(chosen)}</p>}
+      </header>
+
+      {chosen && (
+        <nav className="flex flex-wrap gap-2" aria-label="Период">
+          {periods.map(p => (
+            <a key={p.key} href={`?period=${p.key}`} aria-current={p.key === chosen.key ? 'page' : undefined}
+              className={`rounded-full border px-3 py-1 text-sm ${p.key === chosen.key ? 'border-amber-200 bg-amber-200 font-medium text-zinc-900' : 'border-white/15 text-zinc-300 hover:bg-white/5'}`}>
+              {p.label}
+            </a>
+          ))}
+        </nav>
       )}
+
+      {summary && summary.properties.map(p => (
+        <StatementCard key={p.propertyId} title={p.name} st={buildStatement(p, p.feePct)} />
+      ))}
+      {summary && summary.properties.length > 1 && (
+        <StatementCard title="Общо за всички имоти" st={buildStatement(summary.totals, null)} total />
+      )}
+      {summary && <p className="text-xs text-muted-foreground">Данните са към момента на отваряне. Презаредете страницата за най-новото. Booking комисионната е {BOOKING_COMMISSION_PCT} % от сумата на резервациите от Booking.</p>}
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-200/80">Заетост през следващите 90 дни</h2>
+        {perProp.map(p => (
+          <div key={p.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <h3 className="font-medium">{names.get(p.id)}</h3>
+            {p.rows.length === 0
+              ? <p className="text-sm text-muted-foreground">Свободен</p>
+              : <ul className="mt-1 text-sm text-zinc-300">{p.rows.map((r, index) => <li key={`${index}_${r.start}_${r.end}`}>{fmtDay(r.start)} до {fmtDay(r.end)}: заето</li>)}</ul>}
+          </div>
+        ))}
+      </section>
     </main>
   )
 }
 
-const eur = (n: number) => `${n.toFixed(2)} €`
-
-function FinanceBlock({ title, s }: { title: string; s: FinanceSummary }) {
-  const rows: { key: string; name: string; f: FinanceTotals; bold?: boolean }[] = [
-    ...s.properties.map(p => ({ key: p.propertyId, name: p.name, f: p as FinanceTotals })),
-    { key: 'total', name: 'Общо', f: s.totals, bold: true },
-  ]
-  const cats = REPORT_CATEGORIES.filter(c => s.totals.expensesByCategory[c] > 0)
+function Line({ label, value, strong, big }: { label: string; value: string; strong?: boolean; big?: boolean }) {
   return (
-    <div className="rounded-lg border p-3">
-      <h3 className="font-semibold">{title}</h3>
-      <div className="overflow-x-auto">
-        <table className="mt-2 w-full text-left text-sm">
-          <thead><tr className="border-b"><th className="p-1">Имот</th><th className="p-1 text-right">Нощувки</th><th className="p-1 text-right">Приход</th><th className="p-1 text-right">Разходи</th><th className="p-1 text-right">Печалба</th><th className="p-1 text-right">Чист приход</th><th className="p-1 text-right">Дял на управителя</th><th className="p-1 text-right">На собственика</th></tr></thead>
-          <tbody>
-            {rows.map(r => (
-              <tr key={r.key} className={`border-b ${r.bold ? 'font-semibold' : ''}`}>
-                <td className="p-1">{r.name}</td><td className="p-1 text-right">{r.f.nights}</td>
-                <td className="p-1 text-right">{eur(r.f.revenue)}</td><td className="p-1 text-right">{eur(r.f.expensesTotal)}</td>
-                <td className="p-1 text-right">{eur(r.f.profit)}</td>
-                <td className="p-1 text-right">{eur(r.f.netRevenue)}</td><td className="p-1 text-right">{eur(r.f.managementFee)}</td>
-                <td className="p-1 text-right">{eur(r.f.ownerPayout)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {cats.length > 0 && (
-        <div className="mt-2 text-sm">
-          <p className="font-medium">Разходи по категория</p>
-          <ul>{cats.map(c => <li key={c}>{EXPENSE_LABELS[c]}: {eur(s.totals.expensesByCategory[c])}</li>)}</ul>
+    <div className={`flex items-baseline justify-between gap-4 py-1.5 ${strong ? 'font-semibold text-zinc-100' : 'text-zinc-300'}`}>
+      <span>{label}</span>
+      <span className={`text-right font-mono tabular-nums ${big ? 'text-xl text-amber-200' : ''}`}>{value}</span>
+    </div>
+  )
+}
+
+function StatementCard({ title, st, total }: { title: string; st: Statement; total?: boolean }) {
+  return (
+    <section className={`rounded-2xl border p-5 ${total ? 'border-amber-200/40 bg-amber-200/[0.04]' : 'border-white/10 bg-white/[0.03]'}`}>
+      <h2 className="mb-2 text-lg font-semibold">{title}</h2>
+      {!total && (
+        <div className="divide-y divide-white/5 text-sm">
+          {st.expenses.map(e => <Line key={e.label} label={e.label} value={formatEur(e.amount)} />)}
         </div>
       )}
-    </div>
+      <div className="mt-2 border-t border-white/15 pt-2 text-sm">
+        <Line label="Общи разходи" value={formatEur(st.expensesTotal)} strong />
+        <Line label={`Приходи (при ${st.nights} ${st.nights === 1 ? 'нощувка' : 'нощувки'})`} value={formatEur(st.revenue)} strong />
+        <Line label="Чисто (Приходи - Разходи)" value={formatEur(st.net)} strong />
+      </div>
+      <div className="mt-3 rounded-xl bg-black/20 p-3 text-sm">
+        {total || st.ownerPct != null ? (
+          <>
+            <Line label={total ? 'За собственик' : `За собственик (${st.ownerPct} % от печалбата)`} value={formatEur(st.owner)} strong big />
+            <Line label={total ? 'Фирма управител' : `Фирма управител (${st.managerPct} % от печалбата)`} value={formatEur(st.manager)} />
+          </>
+        ) : (
+          <p className="text-zinc-400">Процентът за управление още не е зададен.</p>
+        )}
+      </div>
+    </section>
   )
 }
