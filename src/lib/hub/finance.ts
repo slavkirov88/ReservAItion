@@ -110,13 +110,17 @@ export function summarize(input: FinanceInput): FinanceSummary {
   const days = Math.max(0, nightsBetween(from, to))
   const accs = new Map<string, Acc>(input.properties.map(p => [p.id, emptyAcc()]))
 
-  const addStay = (a: Acc, checkIn: string, checkOut: string, total: number | null, paid: number | null) => {
-    const full = Math.max(1, nightsBetween(checkIn, checkOut))
+  /** Нощите вътре в периода (за всеки престой, който го застъпва). */
+  const addNights = (a: Acc, checkIn: string, checkOut: string) => {
     const realEnd = checkIn >= checkOut ? addDays(checkIn, 1) : checkOut
     const s = checkIn > from ? checkIn : from
     const e = realEnd < to ? realEnd : to
-    a.nights += full
-    a.clipped += Math.max(0, nightsBetween(s, e))
+    const n = Math.max(0, nightsBetween(s, e))
+    a.nights += n
+    a.clipped += n
+  }
+  /** Сумите се водят към периода, в който е денят на настаняване. */
+  const addMoney = (a: Acc, total: number | null, paid: number | null) => {
     if (total == null) {
       a.unpriced += 1
     } else {
@@ -132,18 +136,19 @@ export function summarize(input: FinanceInput): FinanceSummary {
     const a = accs.get(r.propertyId)
     if (!a) continue
     const ci = day(r.checkIn)
-    if (ci < from || ci >= to) continue
-    const co = day(r.checkOut)
-    if (r.status === 'confirmed') addStay(a, ci, co, r.totalAmount, r.paidAmount)
-    else if (r.status === 'hold') a.expected += cents(r.totalAmount)
+    const startsIn = ci >= from && ci < to
+    if (r.status === 'confirmed') {
+      addNights(a, ci, day(r.checkOut))
+      if (startsIn) addMoney(a, r.totalAmount, r.paidAmount)
+    } else if (r.status === 'hold' && startsIn) a.expected += cents(r.totalAmount)
   }
   for (const b of input.blocks) {
     if (b.removed) continue
     const a = accs.get(b.propertyId)
     if (!a) continue
     const ci = day(b.startDate)
-    if (ci < from || ci >= to) continue
-    addStay(a, ci, day(b.endDate), b.totalAmount, b.paidAmount)
+    addNights(a, ci, day(b.endDate))
+    if (ci >= from && ci < to) addMoney(a, b.totalAmount, b.paidAmount)
   }
   for (const x of input.expenses) {
     const a = accs.get(x.propertyId)

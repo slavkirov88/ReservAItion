@@ -19,6 +19,20 @@ describe('constants', () => {
 })
 
 describe('summarize', () => {
+  it('counts nights of a stay that started before the period, without its money', () => {
+    const s = summarize({
+      ...base,
+      reservations: [res({ checkIn: '2026-05-28', checkOut: '2026-06-04', totalAmount: 700 })],
+      blocks: [blk({ startDate: '2026-05-30', endDate: '2026-06-02', totalAmount: 300 })],
+    })
+    expect(p1(s).nights).toBe(3 + 1)
+    expect(p1(s).revenue).toBe(0)
+    expect(p1(s).unpriced).toBe(0)
+  })
+  it('ignores a stay that ends on the first day of the period', () => {
+    const s = summarize({ ...base, reservations: [res({ checkIn: '2026-05-25', checkOut: '2026-06-01' })] })
+    expect(p1(s).nights).toBe(0)
+  })
   it('handles empty input', () => {
     const s = summarize({ ...base, properties: [] })
     expect(s.properties).toEqual([])
@@ -62,11 +76,13 @@ describe('summarize', () => {
       ],
     })
     expect(p1(s).revenue).toBe(30)
-    expect(p1(s).nights).toBe(2)
+    // нощите са само вътре в юни: 1 (1 юни) + 2 (1-2 юни от престоя от 31 май) + 1 (30 юни)
+    expect(p1(s).nights).toBe(4)
   })
-  it('keeps full nights but clips occupancy for a stay crossing the period end', () => {
+  it('counts only nights inside the period for a stay crossing the period end', () => {
     const s = summarize({ ...base, reservations: [res({ checkIn: '2026-06-28', checkOut: '2026-07-05' })] })
-    expect(p1(s).nights).toBe(7)
+    expect(p1(s).nights).toBe(3)
+    expect(p1(s).revenue).toBe(300) // сумата остава в периода на настаняването
     expect(p1(s).occupancyPct).toBe(10) // 28, 29, 30 June = 3 of 30 days
   })
   it('rounds occupancy to one decimal and caps at 100', () => {
