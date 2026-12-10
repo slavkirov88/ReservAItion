@@ -1,4 +1,4 @@
-import { EXPENSE_CATEGORIES, EXPENSE_LABELS, type ExpenseCategory, type FinanceGrandTotals } from './finance'
+import { EXPENSE_LABELS, REPORT_CATEGORIES, type ReportCategory, type FinanceGrandTotals } from './finance'
 
 /** Чисти помощници за екрана "Отчет". Без React и без достъп до база. */
 
@@ -23,13 +23,13 @@ export function kpiSummary(t: Pick<FinanceGrandTotals, 'revenue' | 'expensesTota
   ]
 }
 
-export interface CategoryShare { category: ExpenseCategory; label: string; amount: number; pct: number }
+export interface CategoryShare { category: ReportCategory; label: string; amount: number; pct: number }
 
 /** Категориите с разход, подредени низходящо; pct е дял от общия разход с 1 знак. */
-export function categoryShares(byCat: Record<ExpenseCategory, number>): CategoryShare[] {
-  const total = EXPENSE_CATEGORIES.reduce((s, c) => s + (byCat[c] > 0 ? byCat[c] : 0), 0)
+export function categoryShares(byCat: Record<ReportCategory, number>): CategoryShare[] {
+  const total = REPORT_CATEGORIES.reduce((s, c) => s + (byCat[c] > 0 ? byCat[c] : 0), 0)
   if (total <= 0) return []
-  return EXPENSE_CATEGORIES
+  return REPORT_CATEGORIES
     .filter(c => byCat[c] > 0)
     .map(c => ({ category: c, label: EXPENSE_LABELS[c], amount: byCat[c], pct: Math.round((byCat[c] / total) * 1000) / 10 }))
     .sort((a, b) => b.amount - a.amount)

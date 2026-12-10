@@ -4,7 +4,7 @@ import { serviceDb } from '@/lib/hub/db'
 import { addDays, mondayOf, todayInSofia } from '@/lib/hub/dates'
 import { buildCleaningSchedule } from '@/lib/hub/cleaning'
 import { loadCleaningInputs, loadOccupancy } from '@/lib/hub/occupancy-store'
-import { EXPENSE_CATEGORIES, EXPENSE_LABELS, type FinanceSummary, type FinanceTotals } from '@/lib/hub/finance'
+import { EXPENSE_LABELS, REPORT_CATEGORIES, type FinanceSummary, type FinanceTotals } from '@/lib/hub/finance'
 import { linkShowsMoney, loadOwnerFinance } from '@/lib/hub/finance-store'
 import { isValidToken, jobTitle, ownerRows, parseWeek, prepText } from '@/lib/hub/cleaner-view'
 
@@ -114,7 +114,7 @@ function FinanceBlock({ title, s }: { title: string; s: FinanceSummary }) {
     ...s.properties.map(p => ({ key: p.propertyId, name: p.name, f: p as FinanceTotals })),
     { key: 'total', name: 'Общо', f: s.totals, bold: true },
   ]
-  const cats = EXPENSE_CATEGORIES.filter(c => s.totals.expensesByCategory[c] > 0)
+  const cats = REPORT_CATEGORIES.filter(c => s.totals.expensesByCategory[c] > 0)
   return (
     <div className="rounded-lg border p-3">
       <h3 className="font-semibold">{title}</h3>

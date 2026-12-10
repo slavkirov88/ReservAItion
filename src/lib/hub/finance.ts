@@ -1,15 +1,34 @@
 import { addDays, nightsBetween } from './dates'
 
-export const EXPENSE_CATEGORIES = ['cleaning', 'electricity', 'water', 'internet', 'repair', 'supplies', 'fees', 'other'] as const
+/** Разходи, които се въвеждат ръчно; редът е като в отчета за собственика. */
+export const EXPENSE_CATEGORIES = [
+  'parking', 'nightly_fee', 'advertising', 'electricity', 'tourist_tax', 'cleaning', 'laundry', 'supplies',
+  'water', 'internet', 'repair', 'fees', 'other',
+] as const
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
 
-export const EXPENSE_LABELS: Record<ExpenseCategory, string> = {
-  cleaning: 'Почистване',
+/** Комисионната на Booking се смята сама и не се въвежда ръчно. */
+export const BOOKING_COMMISSION_PCT = 18
+export type ReportCategory = ExpenseCategory | 'booking_commission'
+/** Всички редове с разходи в отчета, в реда на таблицата за собственика. */
+export const REPORT_CATEGORIES: readonly ReportCategory[] = [
+  'parking', 'nightly_fee', 'advertising', 'electricity', 'tourist_tax', 'cleaning', 'laundry', 'supplies', 'booking_commission',
+  'water', 'internet', 'repair', 'fees', 'other',
+]
+
+export const EXPENSE_LABELS: Record<ReportCategory, string> = {
+  parking: 'Паркинг',
+  nightly_fee: 'Такса нощувки',
+  advertising: 'Реклама',
   electricity: 'Ток',
+  tourist_tax: 'Тур. данък',
+  cleaning: 'Почистване',
+  laundry: 'Пране',
+  supplies: 'Консумативи',
+  booking_commission: `Booking комисионна (${BOOKING_COMMISSION_PCT} %)`,
   water: 'Вода',
   internet: 'Интернет',
   repair: 'Ремонт',
-  supplies: 'Консумативи',
   fees: 'Такси',
   other: 'Друго',
 }
@@ -34,7 +53,7 @@ export interface PropertyFinance {
   remaining: number
   unpriced: number
   expectedRevenue: number
-  expensesByCategory: Record<ExpenseCategory, number>
+  expensesByCategory: Record<ReportCategory, number>
   expensesTotal: number
   profit: number
   occupancyPct: number
@@ -71,18 +90,18 @@ interface Acc {
   remaining: number
   unpriced: number
   expected: number
-  exp: Record<ExpenseCategory, number>
+  exp: Record<ReportCategory, number>
   /** сума на таксите за управление в центове */
   fee: number
 }
-const emptyExp = (): Record<ExpenseCategory, number> =>
-  Object.fromEntries(EXPENSE_CATEGORIES.map(c => [c, 0])) as Record<ExpenseCategory, number>
+const emptyExp = (): Record<ReportCategory, number> =>
+  Object.fromEntries(REPORT_CATEGORIES.map(c => [c, 0])) as Record<ReportCategory, number>
 const emptyAcc = (): Acc => ({ nights: 0, clipped: 0, revenue: 0, paid: 0, remaining: 0, unpriced: 0, expected: 0, exp: emptyExp(), fee: 0 })
 
 function finish(a: Acc, days: number, propCount: number): FinanceCore {
   const expensesByCategory = emptyExp()
   let expTotal = 0
-  for (const c of EXPENSE_CATEGORIES) {
+  for (const c of REPORT_CATEGORIES) {
     expensesByCategory[c] = money(a.exp[c])
     expTotal += a.exp[c]
   }
@@ -148,7 +167,10 @@ export function summarize(input: FinanceInput): FinanceSummary {
     if (!a) continue
     const ci = day(b.startDate)
     addNights(a, ci, day(b.endDate))
-    if (ci >= from && ci < to) addMoney(a, b.totalAmount, b.paidAmount)
+    if (ci >= from && ci < to) {
+      addMoney(a, b.totalAmount, b.paidAmount)
+      if (b.channel === 'booking' && b.totalAmount != null) a.exp.booking_commission += Math.round((cents(b.totalAmount) * BOOKING_COMMISSION_PCT) / 100)
+    }
   }
   for (const x of input.expenses) {
     const a = accs.get(x.propertyId)
@@ -174,7 +196,7 @@ export function summarize(input: FinanceInput): FinanceSummary {
     total.remaining += a.remaining
     total.unpriced += a.unpriced
     total.expected += a.expected
-    for (const c of EXPENSE_CATEGORIES) total.exp[c] += a.exp[c]
+    for (const c of REPORT_CATEGORIES) total.exp[c] += a.exp[c]
     return { propertyId: p.id, name: p.name, ...finish(a, days, 1), feePct, feeMissing: feePct == null }
   })
   return { from, to, properties, totals: { ...finish(total, days, input.properties.length), feeMissingCount } }
@@ -206,7 +228,7 @@ export function buildCsv(summary: FinanceSummary, details?: ExpenseDetailRow[]):
   rows.push(line('Общо', summary.totals, ''))
   rows.push('')
   rows.push('Разходи по категория')
-  for (const c of EXPENSE_CATEGORIES) rows.push(`${text(EXPENSE_LABELS[c])};${num(summary.totals.expensesByCategory[c])}`)
+  for (const c of REPORT_CATEGORIES) rows.push(`${text(EXPENSE_LABELS[c])};${num(summary.totals.expensesByCategory[c])}`)
   if (details && details.length) {
     rows.push('')
     rows.push('Дата;Имот;Категория;Сума;Бележка')
