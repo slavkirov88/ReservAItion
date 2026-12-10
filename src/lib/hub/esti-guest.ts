@@ -132,3 +132,14 @@ export function personFromRow(r: Record<string, unknown>): EstiPerson {
     docNumber: r.doc_number == null ? null : String(r.doc_number),
   }
 }
+
+/** Държавите за формата: България отгоре, останалите по азбучен ред на езика на госта. */
+export function countryOptions(lang: 'bg' | 'en'): { code: string; name: string }[] {
+  const rest = COUNTRY_CODES.filter(c => c !== 'BG').map(c => ({ code: c, name: countryName(c, lang) }))
+  rest.sort((a, b) => a.name.localeCompare(b.name, lang))
+  return [{ code: 'BG', name: countryName('BG', lang) }, ...rest]
+}
+
+export function monthNames(lang: 'bg' | 'en'): string[] {
+  return Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 15)).toLocaleString(lang === 'bg' ? 'bg-BG' : 'en-GB', { month: 'long', timeZone: 'UTC' }))
+}

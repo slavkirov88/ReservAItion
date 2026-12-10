@@ -69,6 +69,14 @@ describe('toDbColumns / cardFromRow', () => {
   })
   it('превръща числа от низове и пази null', () => {
     expect(cardFromRow({ owner_name: null, nightly_rate: '80.00', weekend_rate: null, cleaning_fee: '30', min_stay: 2, management_fee_pct: '20.50', booking_commission_pct: '15', property_notes: 'wifi' }))
-      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, bookingCommissionPct: 15, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null, petsAllowed: false, petFee: null, petFeeMode: 'stay' })
+      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, bookingCommissionPct: 15, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null, petsAllowed: false, petFee: null, petFeeMode: 'stay', estiEnabled: false, estiFloor: null, estiRoom: null })
+  })
+})
+
+describe('ЕСТИ полета на имота', () => {
+  it('приема превключвателя и стая, празно става null', () => {
+    expect(parsePropertyCardBody({ estiEnabled: true, estiRoom: ' 5 ', estiFloor: '' })).toEqual({ ok: true, value: { estiEnabled: true, estiRoom: '5', estiFloor: null } })
+    expect(toDbColumns({ estiEnabled: true, estiRoom: '5' })).toEqual({ esti_enabled: true, esti_room: '5' })
+    expect(parsePropertyCardBody({ estiRoom: '12345678901' }).ok).toBe(false)
   })
 })

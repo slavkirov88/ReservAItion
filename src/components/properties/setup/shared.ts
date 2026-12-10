@@ -7,6 +7,7 @@ export type Prop = {
   minStay: number | null; managementFeePct: number | null; bookingCommissionPct: number | null; propertyNotes: string | null
   city: string | null; building: string | null; capacityGuests: number | null
   petsAllowed: boolean; petFee: number | null; petFeeMode: 'stay' | 'night'
+  estiEnabled: boolean; estiFloor: string | null; estiRoom: string | null
   seasonRates: { seasonId: string; nightlyRate: number; weekendRate: number | null }[]
 }
 export type Season = { id: string; name: string; startDate: string; endDate: string }
