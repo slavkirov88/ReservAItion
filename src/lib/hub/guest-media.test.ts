@@ -38,6 +38,9 @@ describe('create/patch', () => {
   it('надписът е по избор и се подрязва', () => {
     expect(parseMediaCreate({ ownerType: 'property', ownerId: P, section: 'arrival', path: 'x', size: 5, caption: ' Вход ' }))
       .toEqual({ ok: true, value: { ownerType: 'property', ownerId: P, section: 'arrival', path: 'x', size: 5, caption: 'Вход' } })
+    expect(parseMediaCreate({ ownerType: 'appliance', ownerId: P, path: 'x', size: 5 })).toMatchObject({ ok: true, value: { ownerType: 'appliance', section: null } })
+    expect(parseMediaCreate({ ownerType: 'appliance', ownerId: P, section: 'arrival', path: 'x', size: 5 }).ok).toBe(false)
+    expect(parseMediaCreate({ ownerType: 'property', ownerId: P, path: 'x', size: 5 }).ok).toBe(false)
     expect(parseMediaPatch({})).toEqual({ ok: false, error: 'Няма полета за промяна' })
     expect(parseMediaPatch({ caption: 'а'.repeat(301) }).ok).toBe(false)
   })

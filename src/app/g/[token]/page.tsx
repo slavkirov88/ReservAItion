@@ -14,6 +14,7 @@ import { estiCleared } from '@/lib/hub/esti-status'
 import { GuestRegistration } from '@/components/guest/GuestRegistration'
 import { captionFor, visibleSections, type MediaItem, type MediaSection } from '@/lib/hub/guest-media'
 import { MEDIA_COLUMNS, signMedia } from '@/lib/hub/guest-media-store'
+import { APPLIANCE_COLUMNS, applianceFor, applianceFromRow, type Appliance } from '@/lib/hub/appliances'
 
 // Публична страница: токенът в адреса е единственото удостоверяване. Показва само малкото име на госта.
 export const dynamic = 'force-dynamic'
@@ -104,6 +105,20 @@ export default async function GuestPage({ params, searchParams }: {
   }
   const mediaIn = (sec: MediaSection) => media.filter(m => m.section === sec)
 
+  // Уредите: виждат се заедно с „Апартаментът“ (потвърдена резервация).
+  let appliances: Appliance[] = []
+  let applianceMedia: (MediaItem & { ownerId: string })[] = []
+  if (allowed.has('apartment')) {
+    const { data: aRows } = await db.from('property_appliances').select(APPLIANCE_COLUMNS).eq('tenant_id', stay.tenantId).eq('property_id', stay.propertyId).order('position')
+    appliances = (aRows ?? []).map(r => applianceFromRow(r as Record<string, unknown>))
+    if (appliances.length > 0) {
+      const { data: amRows } = await db.from('guest_media').select(MEDIA_COLUMNS).eq('tenant_id', stay.tenantId)
+        .eq('owner_type', 'appliance').in('owner_id', appliances.map(a => a.id)).order('position')
+      try { applianceMedia = await signMedia(db, (amRows ?? []) as Record<string, unknown>[]) } catch { applianceMedia = [] }
+    }
+  }
+  const hasApartment = mediaIn('apartment').length > 0 || appliances.length > 0
+
   const other = lang === 'bg' ? 'en' : 'bg'
   const shell = (children: React.ReactNode) => (
     <main className="mx-auto min-h-screen max-w-xl space-y-4 px-4 py-8 text-zinc-100">
@@ -134,7 +149,7 @@ export default async function GuestPage({ params, searchParams }: {
         const links = [
           { id: 'arrival', label: t.arrival, on: !!view.info },
           { id: 'access', label: t.access, on: view.access != null },
-          { id: 'apartment', label: t.apartment, on: mediaIn('apartment').length > 0 },
+          { id: 'apartment', label: t.apartment, on: hasApartment },
           { id: 'rules', label: t.rules, on: !!view.info?.rules },
           { id: 'questions', label: t.questions, on: (view.info?.faq.length ?? 0) > 0 },
         ].filter(l => l.on)
@@ -202,9 +217,28 @@ export default async function GuestPage({ params, searchParams }: {
         </Section>
       )}
 
-      {mediaIn('apartment').length > 0 && (
+      {hasApartment && (
         <Section title={t.apartment} id="apartment">
           <MediaList items={mediaIn('apartment')} lang={lang} openLabel={t.openFull} />
+          {appliances.length > 0 && (
+            <div>
+              <p className="mb-1 text-zinc-400">{t.appliances}</p>
+              <div className="divide-y divide-white/10">
+                {appliances.map(a => {
+                  const txt = applianceFor(a, lang)
+                  return (
+                    <details key={a.id} className="py-2">
+                      <summary className="cursor-pointer font-medium text-zinc-100">{txt.name}</summary>
+                      <div className="mt-2 space-y-3">
+                        {txt.instructions && <Text>{txt.instructions}</Text>}
+                        <MediaList items={applianceMedia.filter(m => m.ownerId === a.id)} lang={lang} openLabel={t.openFull} />
+                      </div>
+                    </details>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </Section>
       )}
 

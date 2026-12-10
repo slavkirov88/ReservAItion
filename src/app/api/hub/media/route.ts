@@ -6,14 +6,14 @@ import { MEDIA_COLUMNS, ownerBelongs, signMedia } from '@/lib/hub/guest-media-st
 import { translateTexts } from '@/lib/hub/guest-translate'
 import { completeWithHaiku } from '@/lib/hub/guest-translate-server'
 
-/** Медията на имот (?ownerType=property&ownerId=...), с подписани линкове за миниатюрите. */
+/** Медията на имот или уред (?ownerType=property|appliance&ownerId=...), с подписани линкове за миниатюрите. */
 export async function GET(req: Request) {
   const ctx = await requireTenant()
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const u = new URL(req.url)
   const ownerType = u.searchParams.get('ownerType')
   const ownerId = u.searchParams.get('ownerId')
-  if (ownerType !== 'property' || !isUuid(ownerId)) return NextResponse.json({ error: 'Невалидни параметри' }, { status: 400 })
+  if ((ownerType !== 'property' && ownerType !== 'appliance') || !isUuid(ownerId)) return NextResponse.json({ error: 'Невалидни параметри' }, { status: 400 })
   const { data, error } = await ctx.db.from('guest_media').select(MEDIA_COLUMNS).eq('owner_type', ownerType).eq('owner_id', ownerId).order('position')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   try {
