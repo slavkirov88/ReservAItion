@@ -25,17 +25,24 @@ const MIME_EXT: Record<string, { ext: string; kind: MediaKind }> = {
 }
 export const ACCEPTED_MIME = Object.keys(MIME_EXT)
 
-const owner = z.object({
-  // Уредите и местата идват в следващите части; дотогава само имот.
-  ownerType: z.literal('property'),
+// Местата идват в част 3; дотогава имот (с раздел) и уред (без раздел).
+const ownerShape = {
+  ownerType: z.enum(['property', 'appliance']),
   ownerId: z.uuid(),
-  section: z.enum(MEDIA_SECTIONS),
-})
+  section: z.enum(MEDIA_SECTIONS).nullish(),
+}
+type OwnerFields = { ownerType: 'property' | 'appliance'; section?: MediaSection | null }
+function checkOwner(v: OwnerFields, ctx: z.RefinementCtx) {
+  if (v.ownerType === 'property' && !v.section) ctx.addIssue({ code: 'custom', path: ['section'], message: 'Избери раздел' })
+  if (v.ownerType !== 'property' && v.section) ctx.addIssue({ code: 'custom', path: ['section'], message: 'Уредът няма раздел' })
+}
+const normSection = <V extends OwnerFields>(v: V) => ({ ...v, section: v.ownerType === 'property' ? (v.section ?? null) : null })
 
-const uploadSchema = owner.extend({
+const uploadSchema = z.object({
+  ...ownerShape,
   mime: z.string().refine(m => m in MIME_EXT, 'Позволени са снимки (JPG, PNG, WebP) и клипове (MP4, MOV, WebM)'),
   size: z.number().int().positive().max(MAX_MEDIA_BYTES, 'Файлът е над 50 MB. Скъси клипа до около 1 минута.'),
-})
+}).superRefine(checkOwner).transform(normSection)
 export type UploadRequest = z.infer<typeof uploadSchema> & { ext: string; kind: MediaKind }
 
 const fail = (e: z.ZodError) => e.issues.find(i => i.message && !i.message.startsWith('Invalid'))?.message ?? 'Невалидни данни'
@@ -62,11 +69,12 @@ export function kindFromPath(path: string): MediaKind | null {
   return ['mp4', 'mov', 'webm'].includes(m[3]) ? 'video' : 'image'
 }
 
-const createSchema = owner.extend({
+const createSchema = z.object({
+  ...ownerShape,
   path: z.string().max(200),
   size: z.number().int().positive().max(MAX_MEDIA_BYTES),
   caption: z.string().trim().max(300).default(''),
-})
+}).superRefine(checkOwner).transform(normSection)
 export type MediaCreate = z.infer<typeof createSchema>
 export function parseMediaCreate(body: unknown): { ok: true; value: MediaCreate } | { ok: false; error: string } {
   const r = createSchema.safeParse(body)
@@ -91,7 +99,7 @@ export interface MediaItem {
   url: string
 }
 
-/** Кои раздели гостът има право да вижда. Вход и паркинг само заедно с кода. */
+/** Кои раздели гостът има право да вижда. Вход и паркинг само заедно с кода. Медията на уредите следва 'apartment'. */
 export function visibleSections(v: { confirmed: boolean; accessShown: boolean }): Set<MediaSection> {
   const s = new Set<MediaSection>()
   if (!v.confirmed) return s

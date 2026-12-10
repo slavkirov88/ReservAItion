@@ -9,6 +9,7 @@ import type { FaqItem, GuestContent } from '@/lib/hub/guest-page-content'
 import type { MediaItem, MediaSection } from '@/lib/hub/guest-media'
 import { Field, FieldGroup, SaveBar, useDraft } from './fields'
 import { MediaManager } from './MediaManager'
+import { AppliancesEditor } from './AppliancesEditor'
 import { errorOf, type Prop } from './shared'
 
 type TextKey = Exclude<keyof GuestContent, 'faq'>
@@ -46,10 +47,10 @@ function FaqEditor({ items, onChange }: { items: FaqItem[]; onChange: (v: FaqIte
 type Media = MediaItem & { position: number }
 const GROUP_MEDIA: Record<'arrival' | 'access' | 'info', MediaSection[]> = { arrival: ['arrival'], access: ['entrance', 'parking'], info: [] }
 
-function GuestForm({ p, saved, savedEn, onSaved, media, reloadMedia }: {
-  p: Prop; saved: GuestContent; savedEn: GuestContent; onSaved: (c: GuestContent, en: GuestContent) => void; media: Media[]; reloadMedia: () => void
+function GuestForm({ p, others, saved, savedEn, onSaved, media, reloadMedia }: {
+  p: Prop; others: Prop[]; saved: GuestContent; savedEn: GuestContent; onSaved: (c: GuestContent, en: GuestContent) => void; media: Media[]; reloadMedia: () => void
 }) {
-  const mediaFor = (s: MediaSection) => <MediaManager key={s} propertyId={p.id} section={s} items={media.filter(m => m.section === s)} onChanged={reloadMedia} />
+  const mediaFor = (s: MediaSection) => <MediaManager key={s} ownerId={p.id} section={s} items={media.filter(m => m.section === s)} onChanged={reloadMedia} />
   const { draft, set, dirty } = useDraft(saved)
   const [en, setEn] = useState(savedEn)
   const [enEdited, setEnEdited] = useState(false)
@@ -88,6 +89,7 @@ function GuestForm({ p, saved, savedEn, onSaved, media, reloadMedia }: {
         <FieldGroup key={g} title={GROUPS[g]}>{FIELDS.filter(f => f.group === g).map(bgField)}{GROUP_MEDIA[g].map(mediaFor)}</FieldGroup>
       ))}
       <FieldGroup title="Апартаментът" hint="Снимки и клипове от апартамента. Гостът ги вижда след потвърждаване.">{mediaFor('apartment')}</FieldGroup>
+      <FieldGroup title="Уреди" hint="Как се ползва всеки уред. Записва се с бутона на всеки уред и се превежда автоматично."><AppliancesEditor p={p} others={others} /></FieldGroup>
       <FieldGroup title="Въпроси и отговори" hint="Неща, които гостите често питат. Показват се като разгъваеми редове.">
         <FaqEditor items={draft.faq} onChange={faq => set({ faq })} />
         <div className="sm:col-span-2">
@@ -122,7 +124,7 @@ function GuestForm({ p, saved, savedEn, onSaved, media, reloadMedia }: {
   )
 }
 
-export function GuestTab({ p }: { p: Prop }) {
+export function GuestTab({ p, others }: { p: Prop; others: Prop[] }) {
   const [data, setData] = useState<{ c: GuestContent; en: GuestContent } | null>(null)
   const [media, setMedia] = useState<Media[]>([])
   const [mediaTick, setMediaTick] = useState(0)
@@ -145,5 +147,5 @@ export function GuestTab({ p }: { p: Prop }) {
     return () => { cancelled = true }
   }, [p.id])
   if (!data) return <p className="text-sm text-muted-foreground">Зареждане...</p>
-  return <GuestForm p={p} saved={data.c} savedEn={data.en} onSaved={(c, en) => setData({ c, en })} media={media} reloadMedia={() => setMediaTick(t => t + 1)} />
+  return <GuestForm p={p} others={others} saved={data.c} savedEn={data.en} onSaved={(c, en) => setData({ c, en })} media={media} reloadMedia={() => setMediaTick(t => t + 1)} />
 }

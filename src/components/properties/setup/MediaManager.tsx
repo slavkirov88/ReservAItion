@@ -30,8 +30,8 @@ async function shrinkImage(file: File): Promise<Blob> {
 type Item = MediaItem & { position: number }
 
 /** Снимки и клипове за един раздел на страницата за госта. Записва веднага, без „Запази“. */
-export function MediaManager({ propertyId, section, items, onChanged }: {
-  propertyId: string; section: MediaSection; items: Item[]; onChanged: () => void
+export function MediaManager({ ownerType = 'property', ownerId, section, items, onChanged, title }: {
+  ownerType?: 'property' | 'appliance'; ownerId: string; section: MediaSection | null; items: Item[]; onChanged: () => void; title?: string
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -46,7 +46,7 @@ export function MediaManager({ propertyId, section, items, onChanged }: {
         if (blob.size > MAX_MEDIA_BYTES) { toast.error(`${file.name}: над 50 MB. Скъси клипа до около 1 минута.`); continue }
         const r1 = await fetch('/api/hub/media/upload-url', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ownerType: 'property', ownerId: propertyId, section, mime, size: blob.size }),
+          body: JSON.stringify({ ownerType, ownerId, section, mime, size: blob.size }),
         })
         if (!r1.ok) { toast.error(`${file.name}: ${await errorOf(r1)}`); continue }
         const { path, token } = await r1.json() as { path: string; token: string }
@@ -54,7 +54,7 @@ export function MediaManager({ propertyId, section, items, onChanged }: {
         if (error) { toast.error(`${file.name}: качването не успя`); continue }
         const r2 = await fetch('/api/hub/media', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ownerType: 'property', ownerId: propertyId, section, path, size: blob.size }),
+          body: JSON.stringify({ ownerType, ownerId, section, path, size: blob.size }),
         })
         if (!r2.ok) toast.error(`${file.name}: ${await errorOf(r2)}`)
       } catch {
@@ -98,7 +98,7 @@ export function MediaManager({ propertyId, section, items, onChanged }: {
   return (
     <div className="space-y-3 sm:col-span-2">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm font-medium">Снимки и клипове: {SECTION_LABELS[section]}</p>
+        <p className="text-sm font-medium">{title ?? (section ? `Снимки и клипове: ${SECTION_LABELS[section]}` : 'Снимки и клипове')}</p>
         <input ref={input} type="file" accept="image/*,video/*" multiple className="hidden" onChange={e => { if (e.target.files?.length) upload(e.target.files) }} />
         <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => input.current?.click()}>{busy ?? '+ Снимка/клип'}</Button>
       </div>

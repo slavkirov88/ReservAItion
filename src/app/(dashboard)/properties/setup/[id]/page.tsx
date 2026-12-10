@@ -67,7 +67,7 @@ function PropertySettings() {
           </TabsList>
           <TabsContent value="data" keepMounted><DataTab p={prop} onSaved={load} /></TabsContent>
           <TabsContent value="prices" keepMounted><PricesTab p={prop} seasons={seasons} others={allProps.filter(x => x.id !== prop.id)} onSaved={load} /></TabsContent>
-          <TabsContent value="guest" keepMounted><GuestTab p={prop} /></TabsContent>
+          <TabsContent value="guest" keepMounted><GuestTab p={prop} others={allProps.filter(x => x.id !== prop.id)} /></TabsContent>
           <TabsContent value="links" keepMounted><LinksTab p={prop} origin={origin} onSaved={load} /></TabsContent>
         </Tabs>
       )}
