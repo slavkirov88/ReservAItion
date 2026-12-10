@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { headers } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { serviceDb } from '@/lib/hub/db'
@@ -44,7 +43,7 @@ export default async function GuestPage({ params, searchParams }: {
   const { token } = await params
   if (!isGuestToken(token)) notFound()
   const sp = await searchParams
-  const lang = chooseLang(sp.lang, (await headers()).get('accept-language'))
+  const lang = chooseLang(sp.lang)
   const t = guestText(lang)
 
   const db = serviceDb()
