@@ -76,7 +76,7 @@ export default function EstiPage() {
       <PropertiesNav />
       <PageHeader
         title="ЕСТИ"
-        description="Гостите, които са се регистрирали, но още не са подадени в ЕСТИ. Свали файла, качи го в ЕСТИ и после ги отбележи като подадени."
+        description="Гостите, които са се регистрирали, но още не са подадени в ЕСТИ. В деня на пристигане свали файла, качи го в ЕСТИ и после ги отбележи като подадени. Бъдещите гости се подават чак след пристигането."
         actions={items && items.length > 0 ? (
           <>
             <Button type="button" disabled={busy || ids.length === 0} onClick={download}>Свали файл ({ids.length})</Button>
@@ -95,12 +95,12 @@ export default function EstiPage() {
         <div className="divide-y rounded-xl border">
           {items.map(i => (
             <label key={i.id} className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/40">
-              <input type="checkbox" className="size-4 accent-primary" checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
+              <input type="checkbox" className="size-4 accent-primary" checked={picked.has(i.id)} disabled={i.checkIn > today} onChange={() => toggle(i.id)} />
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{i.name} {i.citizenship !== 'BG' && <span className="text-muted-foreground">· {i.citizenship}</span>}</p>
                 <p className="text-muted-foreground">{i.propertyName} · {SOURCE[i.source]} · {formatBg(i.checkIn)} – {formatBg(i.checkOut)}</p>
               </div>
-              {i.checkIn > today && <span className="text-xs text-muted-foreground">предстои</span>}
+              {i.checkIn > today && <span className="text-xs text-muted-foreground">след пристигане</span>}
             </label>
           ))}
         </div>

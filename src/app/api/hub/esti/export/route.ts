@@ -15,13 +15,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Избери поне един гост' }, { status: 400 })
   }
   try {
-    const items = await loadEstiPending(ctx.db, ids as string[])
-    if (items.length === 0) return NextResponse.json({ error: 'Няма неподадени гости' }, { status: 404 })
+    // ЕСТИ е регистър на настанените: гост с бъдещо пристигане не се подава.
+    const today = todayInSofia()
+    const all = await loadEstiPending(ctx.db, ids as string[])
+    if (all.length === 0) return NextResponse.json({ error: 'Няма неподадени гости' }, { status: 404 })
+    const items = all.filter(i => i.checkIn <= today)
+    if (items.length === 0) return NextResponse.json({ error: 'Избраните гости още не са пристигнали. ЕСТИ приема само настанени гости.' }, { status: 409 })
     const bytes = buildEstiFile(items.map(i => i.exportRow))
     return new NextResponse(Buffer.from(bytes), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="esti-${todayInSofia()}.xlsx"`,
+        'Content-Disposition': `attachment; filename="esti-${today}.xlsx"`,
         'Cache-Control': 'no-store',
       },
     })

@@ -1,4 +1,6 @@
+import { deflateRawSync } from 'node:zlib'
 import { countryName, type EstiPerson } from './esti-guest'
+import { ESTI_TEMPLATE } from './esti-template'
 
 // Формат на шаблона, свален от ЕСТИ (Registrations.xlsx, лист „Records“). Ако ЕСТИ поиска друго, се сменя само тук.
 export const ESTI_HEADERS = [
@@ -15,38 +17,39 @@ export interface EstiExportRow {
   person: EstiPerson
   checkIn: string // YYYY-MM-DD
   checkOut: string
-  checkInTime: string // HH:MM
-  checkOutTime: string
   floor: string | null
   room: string | null
 }
 
-/** Първият час във вид 15:00 / 15.00 от свободен текст („след 15:00“), иначе резервният. */
-export function pickTime(text: string, fallback: string): string {
-  const m = /\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/.exec(text)
-  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : fallback
+/** Клетка: текст, число или дата (YYYY-MM-DD, записва се като истинска дата в Excel без час). */
+export type EstiCell = string | { num: number } | { date: string }
+
+/** Дни от 30.12.1899: така Excel пази датите. */
+export function excelSerial(date: string): number {
+  const [y, m, d] = date.split('-').map(Number)
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5)
 }
 
-export const dmyTime = (date: string, time: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)} ${time}`
+const numOrText = (v: string | null): EstiCell => (v == null ? '' : /^\d{1,6}$/.test(v) ? { num: Number(v) } : v)
 
-export function estiCells(r: EstiExportRow): string[] {
+export function estiCells(r: EstiExportRow): EstiCell[] {
   const p = r.person
   return [
-    dmyTime(r.checkIn, r.checkInTime),
-    dmyTime(r.checkOut, r.checkOutTime),
+    { date: r.checkIn },
+    { date: r.checkOut },
     estiCountry(p.citizenship),
     '',
     p.firstName,
     '',
     p.lastName,
-    r.floor ?? '',
-    r.room ?? '',
+    numOrText(r.floor),
+    numOrText(r.room),
     p.docType === 'passport' ? 'Паспорт' : p.docType === 'id_card' ? 'Лична карта' : '',
     p.docNumber ?? '',
   ]
 }
 
-// ---------- минимален .xlsx без зависимости: zip „stored“ + SpreadsheetML ----------
+// ---------- .xlsx по шаблона на ЕСТИ: zip с deflate + части от Registrations.xlsx ----------
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256)
@@ -64,8 +67,8 @@ export function crc32(data: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0
 }
 
-/** Zip без компресия. Достатъчно за Excel и ЕСТИ. */
-export function zipStored(files: { name: string; data: Uint8Array }[]): Uint8Array {
+/** Zip с deflate, както го записва Excel. */
+export function zipFiles(files: { name: string; data: Uint8Array }[]): Uint8Array {
   const enc = new TextEncoder()
   const locals: Uint8Array[] = []
   const centrals: Uint8Array[] = []
@@ -73,16 +76,17 @@ export function zipStored(files: { name: string; data: Uint8Array }[]): Uint8Arr
   for (const f of files) {
     const name = enc.encode(f.name)
     const crc = crc32(f.data)
+    const comp = new Uint8Array(deflateRawSync(f.data))
     const local = new Uint8Array(30 + name.length)
     const lv = new DataView(local.buffer)
     lv.setUint32(0, 0x04034b50, true)
     lv.setUint16(4, 20, true)
-    lv.setUint16(6, 0x0800, true) // UTF-8 имена
-    lv.setUint16(8, 0, true) // stored
+    lv.setUint16(6, 0, true)
+    lv.setUint16(8, 8, true) // deflate
     lv.setUint16(10, 0, true)
     lv.setUint16(12, 0x21, true) // 01.01.1980
     lv.setUint32(14, crc, true)
-    lv.setUint32(18, f.data.length, true)
+    lv.setUint32(18, comp.length, true)
     lv.setUint32(22, f.data.length, true)
     lv.setUint16(26, name.length, true)
     lv.setUint16(28, 0, true)
@@ -92,19 +96,19 @@ export function zipStored(files: { name: string; data: Uint8Array }[]): Uint8Arr
     cv.setUint32(0, 0x02014b50, true)
     cv.setUint16(4, 20, true)
     cv.setUint16(6, 20, true)
-    cv.setUint16(8, 0x0800, true)
-    cv.setUint16(10, 0, true)
+    cv.setUint16(8, 0, true)
+    cv.setUint16(10, 8, true)
     cv.setUint16(12, 0, true)
     cv.setUint16(14, 0x21, true)
     cv.setUint32(16, crc, true)
-    cv.setUint32(20, f.data.length, true)
+    cv.setUint32(20, comp.length, true)
     cv.setUint32(24, f.data.length, true)
     cv.setUint16(28, name.length, true)
     cv.setUint32(42, offset, true)
     central.set(name, 46)
-    locals.push(local, f.data)
+    locals.push(local, comp)
     centrals.push(central)
-    offset += local.length + f.data.length
+    offset += local.length + comp.length
   }
   const centralSize = centrals.reduce((s, c) => s + c.length, 0)
   const end = new Uint8Array(22)
@@ -131,34 +135,50 @@ function colName(i: number): string {
   return s
 }
 
-/** Един лист с текстови клетки (inlineStr). */
-export function buildXlsx(rows: string[][], sheetName = 'Records'): Uint8Array {
-  const enc = new TextEncoder()
-  const sheetRows = rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) =>
-    v === '' ? '' : `<c r="${colName(ci)}${ri + 1}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(v)}</t></is></c>`).join('')}</row>`).join('')
-  const files: Record<string, string> = {
-    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-      + '<Default Extension="xml" ContentType="application/xml"/>'
-      + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-      + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-      + '</Types>',
-    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-      + '</Relationships>',
-    'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-      + `<sheets><sheet name="${xmlEscape(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-      + '</Relationships>',
-    'xl/worksheets/sheet1.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows}</sheetData></worksheet>`,
+/** Лист „Records“ като в шаблона: първият ред е заглавие (стил 1), текстът е в sharedStrings, датите са числа със стил 2. */
+export function buildXlsx(rows: EstiCell[][]): Uint8Array {
+  const T = ESTI_TEMPLATE
+  const strings: string[] = []
+  const index = new Map<string, number>()
+  const sid = (v: string) => {
+    let i = index.get(v)
+    if (i === undefined) { i = strings.length; strings.push(v); index.set(v, i) }
+    return i
   }
-  return zipStored(Object.entries(files).map(([name, xml]) => ({ name, data: enc.encode(xml) })))
+  const width = Math.max(1, ...rows.map(r => r.length))
+  const sheetRows = rows.map((r, ri) => {
+    const cells = r.map((v, ci) => {
+      const ref = `${colName(ci)}${ri + 1}`
+      if (typeof v === 'string') {
+        if (v === '') return ''
+        return `<c r="${ref}"${ri === 0 ? ' s="1"' : ''} t="s"><v>${sid(v)}</v></c>`
+      }
+      if ('date' in v) return `<c r="${ref}" s="2"><v>${excelSerial(v.date)}</v></c>`
+      return `<c r="${ref}"><v>${v.num}</v></c>`
+    }).join('')
+    return `<row r="${ri + 1}" spans="1:${width}">${cells}</row>`
+  }).join('')
+  const sheet = T.sheetHead
+    + `<dimension ref="A1:${colName(width - 1)}${Math.max(1, rows.length)}"/>`
+    + T.sheetViews + `<sheetData>${sheetRows}</sheetData>` + T.sheetTail
+  const sst = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${strings.length}" uniqueCount="${strings.length}">`
+    + strings.map(s => `<si><t xml:space="preserve">${xmlEscape(s)}</t></si>`).join('') + '</sst>'
+  const enc = new TextEncoder()
+  // Редът на частите е като в шаблона.
+  const files: [string, string][] = [
+    ['[Content_Types].xml', T.contentTypes],
+    ['_rels/.rels', T.rels],
+    ['xl/workbook.xml', T.workbook],
+    ['xl/_rels/workbook.xml.rels', T.workbookRels],
+    ['xl/worksheets/sheet1.xml', sheet],
+    ['xl/theme/theme1.xml', T.theme],
+    ['xl/styles.xml', T.styles],
+    ['xl/sharedStrings.xml', sst],
+    ['docProps/core.xml', T.core],
+    ['docProps/app.xml', T.app],
+  ]
+  return zipFiles(files.map(([name, xml]) => ({ name, data: enc.encode(xml) })))
 }
 
 export function buildEstiFile(rows: EstiExportRow[]): Uint8Array {

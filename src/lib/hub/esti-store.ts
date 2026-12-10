@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { contentFromDb } from './guest-page-content'
 import { personFromRow, type EstiPerson } from './esti-guest'
-import { pickTime, type EstiExportRow } from './esti-export'
+import type { EstiExportRow } from './esti-export'
 
 export interface EstiPendingItem {
   id: string
@@ -28,15 +27,8 @@ export async function loadEstiPending(db: SupabaseClient, ids?: string[]): Promi
   if (rows.length === 0) return []
 
   const propIds = [...new Set(rows.map(r => String(r.property_id)))]
-  const [{ data: props }, { data: pages }] = await Promise.all([
-    db.from('properties').select('id, name, esti_floor, esti_room').in('id', propIds),
-    db.from('property_guest_pages').select('property_id, content').in('property_id', propIds),
-  ])
+  const { data: props } = await db.from('properties').select('id, name, esti_floor, esti_room').in('id', propIds)
   const propMap = new Map((props ?? []).map(p => [String(p.id), p]))
-  const timeMap = new Map((pages ?? []).map(p => {
-    const c = contentFromDb(p.content)
-    return [String(p.property_id), { in: pickTime(c.checkInTime, '14:00'), out: pickTime(c.checkOutTime, '11:00') }]
-  }))
 
   const out: EstiPendingItem[] = []
   for (const r of rows) {
@@ -50,14 +42,13 @@ export async function loadEstiPending(db: SupabaseClient, ids?: string[]): Promi
     if (!checkIn) continue
     const propertyId = String(r.property_id)
     const prop = propMap.get(propertyId)
-    const times = timeMap.get(propertyId) ?? { in: '14:00', out: '11:00' }
     const person = personFromRow(r)
     out.push({
       id: String(r.id), propertyId, propertyName: String(prop?.name ?? ''),
       source: res ? 'direct' : blk?.channel === 'airbnb' ? 'airbnb' : 'booking',
       checkIn, checkOut, person,
       exportRow: {
-        person, checkIn, checkOut, checkInTime: times.in, checkOutTime: times.out,
+        person, checkIn, checkOut,
         floor: prop?.esti_floor == null ? null : String(prop.esti_floor), room: prop?.esti_room == null ? null : String(prop.esti_room),
       },
     })

@@ -2,7 +2,25 @@ import { contentFromDb } from './guest-page-content'
 import { buildGuestView, type GuestViewInput } from './guest-page-view'
 import { countryName, parseEstiSubmission, personFromRow, personToRow } from './esti-guest'
 import { estiStatus } from './esti-status'
-import { buildEstiFile, buildXlsx, crc32, dmyTime, estiCells, ESTI_HEADERS, pickTime } from './esti-export'
+import { inflateRawSync } from 'node:zlib'
+import { buildEstiFile, buildXlsx, crc32, estiCells, excelSerial, ESTI_HEADERS } from './esti-export'
+
+/** Чете zip (deflate) и връща частите като текст. */
+function unzip(bytes: Uint8Array): Record<string, string> {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const end = bytes.length - 22
+  const count = v.getUint16(end + 10, true)
+  let p = v.getUint32(end + 16, true)
+  const out: Record<string, string> = {}
+  for (let i = 0; i < count; i++) {
+    const size = v.getUint32(p + 20, true), nameLen = v.getUint16(p + 28, true), off = v.getUint32(p + 42, true)
+    const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen))
+    const start = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true)
+    out[name] = new TextDecoder().decode(inflateRawSync(bytes.subarray(start, start + size)))
+    p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true)
+  }
+  return out
+}
 
 const bgGuest = { firstName: ' Иван ', lastName: 'Петров', birthDate: '1985-03-02', sex: 'M', citizenship: 'BG' }
 const deGuest = { firstName: 'Anna', lastName: 'Müller', birthDate: '1990-11-30', sex: 'F', citizenship: 'de', docType: 'passport', docNumber: 'c01x 00t47' }
@@ -105,35 +123,40 @@ describe('buildGuestView с ЕСТИ', () => {
 })
 
 describe('esti-export', () => {
-  it('час от свободен текст', () => {
-    expect(pickTime('след 15:00 ч.', '14:00')).toBe('15:00')
-    expect(pickTime('до 9.30', '11:00')).toBe('09:30')
-    expect(pickTime('', '11:00')).toBe('11:00')
-    expect(dmyTime('2027-07-10', '14:00')).toBe('10.07.2027 14:00')
+  it('дата като число на Excel', () => {
+    expect(excelSerial('1900-03-01')).toBe(61)
+    expect(excelSerial('2027-01-03')).toBe(46390)
   })
   it('колони в реда на шаблона', () => {
     const cells = estiCells({
       person: { firstName: 'Anna', lastName: 'Müller', birthDate: '1990-11-30', sex: 'F', citizenship: 'DE', docType: 'passport', docNumber: 'C01X' },
-      checkIn: '2027-07-10', checkOut: '2027-07-14', checkInTime: '15:00', checkOutTime: '11:00', floor: '2', room: '5',
+      checkIn: '2027-07-10', checkOut: '2027-07-14', floor: '2', room: '5А',
     })
     expect(cells).toHaveLength(ESTI_HEADERS.length)
-    expect(cells).toEqual(['10.07.2027 15:00', '14.07.2027 11:00', 'Германия', '', 'Anna', '', 'Müller', '2', '5', 'Паспорт', 'C01X'])
+    expect(cells).toEqual([{ date: '2027-07-10' }, { date: '2027-07-14' }, 'Германия', '', 'Anna', '', 'Müller', { num: 2 }, '5А', 'Паспорт', 'C01X'])
   })
   it('crc32', () => {
     expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926)
   })
-  it('xlsx е валиден zip с листа и съдържанието', () => {
-    const bytes = buildXlsx([['А & <б>', ''], ['x', 'y']])
+  it('xlsx по шаблона на ЕСТИ', () => {
+    const bytes = buildXlsx([['А & <б>', ''], [{ date: '2027-01-03' }, 'y', { num: 5 }]])
     const view = new DataView(bytes.buffer)
     expect(view.getUint32(0, true)).toBe(0x04034b50)
-    expect(view.getUint32(bytes.length - 22, true)).toBe(0x06054b50)
-    expect(view.getUint16(bytes.length - 22 + 10, true)).toBe(5)
-    const text = new TextDecoder().decode(bytes)
-    expect(text).toContain('<sheet name="Records"')
-    expect(text).toContain('А &amp; &lt;б&gt;')
-    expect(text).toContain('<c r="B2" t="inlineStr">')
-    expect(text).not.toContain('<c r="B1"')
-    const file = new TextDecoder().decode(buildEstiFile([]))
-    expect(file).toContain('Номер на документ')
+    expect(view.getUint16(8, true)).toBe(8)
+    const parts = unzip(bytes)
+    expect(Object.keys(parts)).toEqual(['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/worksheets/sheet1.xml', 'xl/theme/theme1.xml', 'xl/styles.xml', 'xl/sharedStrings.xml', 'docProps/core.xml', 'docProps/app.xml'])
+    expect(parts['xl/workbook.xml']).toContain('<sheet name="Records"')
+    expect(parts['xl/styles.xml']).toContain('formatCode="dd.mm.yyyy"')
+    expect(parts['xl/sharedStrings.xml']).toContain('А &amp; &lt;б&gt;')
+    const sheet = parts['xl/worksheets/sheet1.xml']
+    expect(sheet).toContain('<c r="A1" s="1" t="s"><v>0</v></c>')
+    expect(sheet).not.toContain('<c r="B1"')
+    expect(sheet).toContain('<c r="A2" s="2"><v>46390</v></c>')
+    expect(sheet).toContain('<c r="C2"><v>5</v></c>')
+    expect(sheet).toContain('<dimension ref="A1:C2"/>')
+    const all = Object.values(parts).join('')
+    expect(all).not.toMatch(/Users|Downloads|lastModifiedBy/)
+    const file = unzip(buildEstiFile([]))
+    expect(file['xl/sharedStrings.xml']).toContain('Номер на документ')
   })
 })
