@@ -24,11 +24,12 @@ const groups: { title: string; items: Item[] }[] = [
 export function PropertiesNav() {
   const pathname = usePathname()
   return (
-    <nav aria-label="Имоти" className="mb-4 overflow-x-auto border-b pb-2 [scrollbar-width:thin] md:overflow-visible">
-      <ul className="flex w-max items-center gap-1 text-sm md:w-auto md:flex-wrap md:gap-y-2">
+    <nav aria-label="Имоти" className="mb-4 border-b pb-2">
+      {/* На телефон всички бутони се пренасят на редове, без плъзгане настрани. */}
+      <ul className="flex flex-wrap items-center gap-x-1 gap-y-1.5 text-sm md:gap-y-2">
         {groups.map((g, gi) => (
-          <li key={g.title} className={cn('flex items-center gap-1', gi > 0 && 'ml-2 border-l pl-3')}>
-            {g.items.length > 1 && <span className="hidden text-xs uppercase tracking-wide text-muted-foreground sm:inline">{g.title}</span>}
+          <li key={g.title} className={cn('contents md:flex md:items-center md:gap-1', gi > 0 && 'md:ml-2 md:border-l md:pl-3')}>
+            {g.items.length > 1 && <span className="hidden text-xs uppercase tracking-wide text-muted-foreground md:inline">{g.title}</span>}
             {g.items.map(t => {
               const active = pathname === t.href || (t.href === '/properties/setup' && pathname.startsWith('/properties/setup/'))
               return (
@@ -37,7 +38,7 @@ export function PropertiesNav() {
                   href={t.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'whitespace-nowrap rounded-md px-3 py-1.5 transition-colors',
+                    'whitespace-nowrap rounded-md px-2.5 py-1.5 transition-colors md:px-3',
                     active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                 >
