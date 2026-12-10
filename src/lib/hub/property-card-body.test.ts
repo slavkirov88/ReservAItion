@@ -62,8 +62,13 @@ describe('toDbColumns / cardFromRow', () => {
   it('мапва към колоните, само подадените', () => {
     expect(toDbColumns({ ownerName: 'A', managementFeePct: null })).toEqual({ owner_name: 'A', management_fee_pct: null })
   })
+  it('приема и изчиства комисионна на Booking', () => {
+    expect(parsePropertyCardBody({ bookingCommissionPct: 15 })).toEqual({ ok: true, value: { bookingCommissionPct: 15 } })
+    expect(toDbColumns({ bookingCommissionPct: null })).toEqual({ booking_commission_pct: null })
+    expect(parsePropertyCardBody({ bookingCommissionPct: 101 }).ok).toBe(false)
+  })
   it('превръща числа от низове и пази null', () => {
-    expect(cardFromRow({ owner_name: null, nightly_rate: '80.00', weekend_rate: null, cleaning_fee: '30', min_stay: 2, management_fee_pct: '20.50', property_notes: 'wifi' }))
-      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null, petsAllowed: false, petFee: null, petFeeMode: 'stay' })
+    expect(cardFromRow({ owner_name: null, nightly_rate: '80.00', weekend_rate: null, cleaning_fee: '30', min_stay: 2, management_fee_pct: '20.50', booking_commission_pct: '15', property_notes: 'wifi' }))
+      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, bookingCommissionPct: 15, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null, petsAllowed: false, petFee: null, petFeeMode: 'stay' })
   })
 })

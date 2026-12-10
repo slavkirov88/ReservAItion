@@ -47,7 +47,7 @@ describe('buildStatement', () => {
       { propertyId: 'p1', date: '2026-07-10', category: 'repair', amount: 20 },
     ],
   })
-  const st = buildStatement(s.properties[0], 40)
+  const st = buildStatement(s.properties[0], 40, 18)
   it('показва редовете от таблицата в реда им, без празната такса нощувки', () => {
     expect(st.expenses.map(e => e.label)).toEqual([
       'Паркинг', 'Реклама', 'Ток', 'Тур. данък', 'Почистване', 'Пране', 'Консумативи', 'Booking комисионна (18 %)', 'Ремонт',

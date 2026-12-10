@@ -7,7 +7,7 @@ export const EXPENSE_CATEGORIES = [
 ] as const
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
 
-/** Комисионната на Booking се смята сама и не се въвежда ръчно. */
+/** Комисионната на Booking се смята сама и не се въвежда ръчно; процентът е по имот, по подразбиране 18. */
 export const BOOKING_COMMISSION_PCT = 18
 export type ReportCategory = ExpenseCategory | 'booking_commission'
 /** Всички редове с разходи в отчета, в реда на таблицата за собственика. */
@@ -25,7 +25,7 @@ export const EXPENSE_LABELS: Record<ReportCategory, string> = {
   cleaning: 'Почистване',
   laundry: 'Пране',
   supplies: 'Консумативи',
-  booking_commission: `Booking комисионна (${BOOKING_COMMISSION_PCT} %)`,
+  booking_commission: 'Booking комисионна',
   water: 'Вода',
   internet: 'Интернет',
   repair: 'Ремонт',
@@ -37,7 +37,7 @@ export interface FinanceInput {
   from: string
   /** изключителна граница, YYYY-MM-DD */
   to: string
-  properties: { id: string; name: string; feePct?: number | null }[]
+  properties: { id: string; name: string; feePct?: number | null; bookingPct?: number | null }[]
   reservations: { propertyId: string; status: string; checkIn: string; checkOut: string; totalAmount: number | null; paidAmount: number | null }[]
   blocks: { propertyId: string; channel: string; startDate: string; endDate: string; totalAmount: number | null; paidAmount: number | null; removed: boolean }[]
   expenses: { propertyId: string; date: string; category: ExpenseCategory | string; amount: number }[]
@@ -61,13 +61,15 @@ export interface PropertyFinance {
   netRevenue: number
   /** процент за управление; null = не е зададен */
   feePct: number | null
+  /** процент комисионна на Booking за имота (с подразбирането) */
+  bookingPct: number
   /** твоят дял: max(0, netRevenue) * feePct / 100 */
   managementFee: number
   /** netRevenue минус managementFee */
   ownerPayout: number
   feeMissing: boolean
 }
-type FinanceCore = Omit<PropertyFinance, 'propertyId' | 'name' | 'feePct' | 'feeMissing'>
+type FinanceCore = Omit<PropertyFinance, 'propertyId' | 'name' | 'feePct' | 'bookingPct' | 'feeMissing'>
 /** общата форма на ред (имот или общо) */
 export type FinanceTotals = FinanceCore
 export type FinanceGrandTotals = FinanceCore & { feeMissingCount: number }
@@ -128,6 +130,7 @@ export function summarize(input: FinanceInput): FinanceSummary {
   const { from, to } = input
   const days = Math.max(0, nightsBetween(from, to))
   const accs = new Map<string, Acc>(input.properties.map(p => [p.id, emptyAcc()]))
+  const bookingPct = new Map(input.properties.map(p => [p.id, p.bookingPct ?? BOOKING_COMMISSION_PCT]))
 
   /** Нощите вътре в периода (за всеки престой, който го застъпва). */
   const addNights = (a: Acc, checkIn: string, checkOut: string) => {
@@ -169,7 +172,7 @@ export function summarize(input: FinanceInput): FinanceSummary {
     addNights(a, ci, day(b.endDate))
     if (ci >= from && ci < to) {
       addMoney(a, b.totalAmount, b.paidAmount)
-      if (b.channel === 'booking' && b.totalAmount != null) a.exp.booking_commission += Math.round((cents(b.totalAmount) * BOOKING_COMMISSION_PCT) / 100)
+      if (b.channel === 'booking' && b.totalAmount != null) a.exp.booking_commission += Math.round((cents(b.totalAmount) * (bookingPct.get(b.propertyId) ?? BOOKING_COMMISSION_PCT)) / 100)
     }
   }
   for (const x of input.expenses) {
@@ -197,7 +200,7 @@ export function summarize(input: FinanceInput): FinanceSummary {
     total.unpriced += a.unpriced
     total.expected += a.expected
     for (const c of REPORT_CATEGORIES) total.exp[c] += a.exp[c]
-    return { propertyId: p.id, name: p.name, ...finish(a, days, 1), feePct, feeMissing: feePct == null }
+    return { propertyId: p.id, name: p.name, ...finish(a, days, 1), feePct, bookingPct: bookingPct.get(p.id) ?? BOOKING_COMMISSION_PCT, feeMissing: feePct == null }
   })
   return { from, to, properties, totals: { ...finish(total, days, input.properties.length), feeMissingCount } }
 }

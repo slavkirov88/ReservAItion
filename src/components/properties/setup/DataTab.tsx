@@ -12,7 +12,7 @@ const s = (v: number | string | null | undefined) => (v == null ? '' : String(v)
 export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
   const { draft, set, dirty } = useDraft({
     ownerName: s(p.ownerName), city: s(p.city), building: s(p.building), capacityGuests: s(p.capacityGuests),
-    minStay: s(p.minStay), managementFeePct: s(p.managementFeePct), propertyNotes: s(p.propertyNotes),
+    minStay: s(p.minStay), managementFeePct: s(p.managementFeePct), bookingCommissionPct: s(p.bookingCommissionPct), propertyNotes: s(p.propertyNotes),
   })
   const [saving, setSaving] = useState(false)
 
@@ -21,7 +21,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
     const err = await sendJson(`/api/hub/properties/${p.id}`, 'PATCH', {
       ownerName: draft.ownerName, city: draft.city, building: draft.building,
       capacityGuests: parseNumField(draft.capacityGuests), minStay: parseNumField(draft.minStay),
-      managementFeePct: parseNumField(draft.managementFeePct), propertyNotes: draft.propertyNotes,
+      managementFeePct: parseNumField(draft.managementFeePct), bookingCommissionPct: parseNumField(draft.bookingCommissionPct), propertyNotes: draft.propertyNotes,
     })
     setSaving(false)
     if (err) { toast.error(err); return }
@@ -35,6 +35,9 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
         <Field id="ownerName" label="Собственик" wide><Input id="ownerName" maxLength={200} value={draft.ownerName} onChange={e => set({ ownerName: e.target.value })} /></Field>
         <Field id="managementFeePct" label="Процент на управителя" hint="Върху чистия приход.">
           <UnitInput id="managementFeePct" unit="%" type="number" min={0} max={100} step="0.01" value={draft.managementFeePct} onChange={v => set({ managementFeePct: v })} />
+        </Field>
+        <Field id="bookingCommissionPct" label="Комисионна на Booking" hint="Смята се сама от сумата на Booking резервациите. Празно = 18 %.">
+          <UnitInput id="bookingCommissionPct" unit="%" type="number" min={0} max={100} step="0.01" placeholder="18" value={draft.bookingCommissionPct} onChange={v => set({ bookingCommissionPct: v })} />
         </Field>
       </FieldGroup>
       <FieldGroup title="Къде е и колко побира">

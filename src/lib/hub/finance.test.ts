@@ -16,7 +16,7 @@ describe('constants', () => {
     for (const c of REPORT_CATEGORIES) expect(EXPENSE_LABELS[c]).toBeTruthy()
     expect(EXPENSE_CATEGORIES as readonly string[]).not.toContain('booking_commission')
     expect(REPORT_CATEGORIES.slice(0, 9).map(c => EXPENSE_LABELS[c])).toEqual([
-      'Паркинг', 'Такса нощувки', 'Реклама', 'Ток', 'Тур. данък', 'Почистване', 'Пране', 'Консумативи', 'Booking комисионна (18 %)',
+      'Паркинг', 'Такса нощувки', 'Реклама', 'Ток', 'Тур. данък', 'Почистване', 'Пране', 'Консумативи', 'Booking комисионна',
     ])
     expect(EXPENSE_LABELS.cleaning).toBe('Почистване')
   })
@@ -41,6 +41,12 @@ describe('summarize', () => {
     expect(p1(s).netRevenue).toBe(1270)
     expect(p1(s).managementFee).toBe(508)
     expect(p1(s).ownerPayout).toBe(762)
+    expect(p1(s).bookingPct).toBe(18)
+  })
+  it('uses the property Booking commission when set', () => {
+    const s = summarize({ ...base, properties: [{ id: 'p1', name: 'Студио 1', bookingPct: 15 }], blocks: [blk({ totalAmount: 1000 })] })
+    expect(p1(s).expensesByCategory.booking_commission).toBe(150)
+    expect(p1(s).bookingPct).toBe(15)
   })
   it('counts nights of a stay that started before the period, without its money', () => {
     const s = summarize({

@@ -4,7 +4,6 @@ import { serviceDb } from '@/lib/hub/db'
 import { addDays, mondayOf, todayInSofia } from '@/lib/hub/dates'
 import { buildCleaningSchedule } from '@/lib/hub/cleaning'
 import { loadCleaningInputs, loadOccupancy } from '@/lib/hub/occupancy-store'
-import { BOOKING_COMMISSION_PCT } from '@/lib/hub/finance'
 import { linkShowsMoney, loadOwnerStatement } from '@/lib/hub/finance-store'
 import { loadSeasons } from '@/lib/hub/season-store'
 import { formatEur } from '@/lib/hub/status'
@@ -112,12 +111,12 @@ export default async function SharedPage({ params, searchParams }: {
       )}
 
       {summary && summary.properties.map(p => (
-        <StatementCard key={p.propertyId} title={p.name} st={buildStatement(p, p.feePct)} />
+        <StatementCard key={p.propertyId} title={p.name} st={buildStatement(p, p.feePct, p.bookingPct)} />
       ))}
       {summary && summary.properties.length > 1 && (
         <StatementCard title="Общо за всички имоти" st={buildStatement(summary.totals, null)} total />
       )}
-      {summary && <p className="text-xs text-muted-foreground">Данните са към момента на отваряне. Презаредете страницата за най-новото. Booking комисионната е {BOOKING_COMMISSION_PCT} % от сумата на резервациите от Booking.</p>}
+      {summary && <p className="text-xs text-muted-foreground">Данните са към момента на отваряне. Презаредете страницата за най-новото. Booking комисионната се смята от сумата на резервациите от Booking.</p>}
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-200/80">Заетост през следващите 90 дни</h2>
