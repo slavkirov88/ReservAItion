@@ -74,7 +74,7 @@ function GuestForm({ p, saved, savedEn, onSaved }: { p: Prop; saved: GuestConten
   return (
     <div className="space-y-4">
       <p className="rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-        Тук пишеш само на български. При запазване автоматично се прави превод на английски. Гостът отваря страницата си от личния линк (бутон „Копирай за клиента“ в Резервации).
+        Тук пишеш само на български. При запазване автоматично се прави превод на английски. Гостът отваря страницата си от личния линк (бутон „Копирай съобщение за госта“ в Резервации).
       </p>
       {(['arrival', 'access', 'info'] as const).map(g => (
         <FieldGroup key={g} title={GROUPS[g]}>{FIELDS.filter(f => f.group === g).map(bgField)}</FieldGroup>

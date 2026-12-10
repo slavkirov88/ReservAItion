@@ -187,7 +187,7 @@ function Form() {
               <pre className="whitespace-pre-wrap rounded-lg bg-muted/40 p-3 text-sm">{saved.text}</pre>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={copy}>Копирай за клиента</Button>
+              <Button onClick={copy}>Копирай съобщение за госта</Button>
               <Link href={`/properties/reservations?focus=${saved.id}`} className={buttonVariants({ variant: 'outline' })}>Към резервацията</Link>
               <Button variant="outline" onClick={reset}>Нова резервация</Button>
             </div>
