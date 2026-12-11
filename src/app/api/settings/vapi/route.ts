@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createVapiAssistant, updateVapiAssistant } from '@/lib/vapi/vapi-service'
+import { loadVoiceProfile } from '@/lib/vapi/voice-profile'
 
 export async function GET() {
   const supabase = await createClient()
@@ -11,7 +13,10 @@ export async function GET() {
     .from('tenants')
     .select('id, business_name, vapi_assistant_id, vapi_phone_number, languages, address')
     .eq('owner_id', user.id)
-    .single()
+    // Собственикът може да има няколко наематели (напр. демо): взима се най-старият, както в хъба.
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
 
   if (!tenant) return NextResponse.json({ error: 'No tenant' }, { status: 404 })
 
@@ -31,29 +36,14 @@ export async function POST() {
     .from('tenants')
     .select('id, business_name, languages, address, website_content, vapi_assistant_id')
     .eq('owner_id', user.id)
-    .single()
+    // Собственикът може да има няколко наематели (напр. демо): взима се най-старият, както в хъба.
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
 
   if (!tenant) return NextResponse.json({ error: 'No tenant' }, { status: 404 })
 
-  const { data: profile } = await supabase
-    .from('business_profiles')
-    .select('faqs, booking_rules, welcome_message_bg')
-    .eq('tenant_id', tenant.id)
-    .single()
-
-  const { data: roomTypes } = await supabase
-    .from('room_types')
-    .select('name, capacity, price_per_night')
-    .eq('tenant_id', tenant.id)
-
-  const vapiProfile = {
-    room_types: roomTypes || [],
-    faqs: profile?.faqs || [],
-    booking_rules: profile?.booking_rules || '',
-    welcome_message_bg: profile?.welcome_message_bg || 'Здравейте! Как мога да ви помогна?',
-    address: tenant.address || '',
-    website_content: tenant.website_content || undefined,
-  }
+  const vapiProfile = await loadVoiceProfile(supabase as unknown as SupabaseClient, tenant)
   const vapiTenant = { id: tenant.id, business_name: tenant.business_name, languages: tenant.languages || ['bg'] }
 
   try {

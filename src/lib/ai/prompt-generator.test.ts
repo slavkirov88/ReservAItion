@@ -34,3 +34,16 @@ test('includes booking rules when provided', () => {
   const prompt = generateSystemPrompt(profile, ['bg'])
   expect(prompt).toContain('Само с предварителна заявка')
 })
+
+test('uses hub properties instead of room types and adds the sales rules', () => {
+  const prompt = generateSystemPrompt({
+    business_name: 'Студиото До Морето', address: '',
+    room_types: [{ name: 'Стара стая', capacity: 2, price_per_night: 50 }],
+    faqs: [], booking_rules: '', welcome_message_bg: 'Здравейте!',
+    properties_text: '- Апартамент 5: Приморско; до 4 гости',
+  }, ['bg'])
+  expect(prompt).toContain('ИМОТИ')
+  expect(prompt).toContain('Апартамент 5: Приморско')
+  expect(prompt).not.toContain('Стара стая')
+  expect(prompt).toContain('предложи другите свободни дати')
+})

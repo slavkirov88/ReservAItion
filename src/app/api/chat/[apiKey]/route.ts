@@ -5,6 +5,9 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { generateSystemPrompt } from '@/lib/ai/prompt-generator'
 import Anthropic from '@anthropic-ai/sdk'
 import { getAvailableRoomTypes, formatAvailabilityBg } from '@/lib/availability'
+import { serviceDb } from '@/lib/hub/db'
+import { CHAT_SORRY, hubChatReply, loadHubAssistant, sseText } from '@/lib/hub/guest-assistant'
+import { WIDGET_MAX_MESSAGE } from '@/lib/hub/widget-chat'
 import { sendReservationConfirmation, sendOwnerNotification, sendProformaToGuest, sendDepositOwnerNotification } from '@/lib/email/resend'
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || 'placeholder' })
@@ -78,6 +81,19 @@ export async function POST(
     .single()
 
   if (!tenant) return NextResponse.json({ error: 'Invalid API key' }, { status: 401, headers: CORS_HEADERS })
+
+  // Наемател с имоти в хъба: отговаря рецепционистът на хъба (свободни дати, цени, запитване).
+  try {
+    const hub = await loadHubAssistant(serviceDb(), tenant.id)
+    if (hub) {
+      const text = typeof message === 'string' ? message.trim().slice(0, WIDGET_MAX_MESSAGE) : ''
+      if (!text) return NextResponse.json({ error: 'Empty message' }, { status: 400, headers: CORS_HEADERS })
+      return sseText(await hubChatReply(hub, text, history), CORS_HEADERS)
+    }
+  } catch (e) {
+    console.error('[chat] hub assistant error', e instanceof Error ? e.message : e)
+    return sseText(CHAT_SORRY, CORS_HEADERS)
+  }
 
   const { data: profile } = await supabase
     .from('business_profiles')

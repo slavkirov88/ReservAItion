@@ -18,6 +18,8 @@ export interface HotelProfile {
   booking_rules: string
   welcome_message_bg: string
   website_content?: string
+  /** Имотите от хъба, готов текст. Ако го има, заменя стаите и цените. */
+  properties_text?: string
 }
 
 export function generateSystemPrompt(profile: HotelProfile, languages: string[], currentDate?: string): string {
@@ -52,7 +54,14 @@ export function generateSystemPrompt(profile: HotelProfile, languages: string[],
 - Никога не казваш, че си AI или компютърна програма
 - Цифрите изписваш с думи: "петдесет евро", "петнадесети април"
 
-${roomTypesText ? `СТАИ И ЦЕНИ:\n${roomTypesText}\n` : ''}${faqsText ? `\nЧЕСТО ЗАДАВАНИ ВЪПРОСИ:\n${faqsText}\n` : ''}${profile.booking_rules ? `\nПРАВИЛА:\n${profile.booking_rules}\n` : ''}${profile.website_content ? `\nДОПЪЛНИТЕЛНА ИНФОРМАЦИЯ:\n${profile.website_content}\n` : ''}
+${profile.properties_text ? `ИМОТИ (данните за всеки имот са по-важни от общите правила):\n${profile.properties_text}\n` : roomTypesText ? `СТАИ И ЦЕНИ:\n${roomTypesText}\n` : ''}${profile.properties_text ? `
+КАК ПРОДАВАШ:
+- Любезна си и помагаш като добър домакин. Целта е гостът да остави запитване.
+- Щом чуеш дати, веднага извикай get_available_room_types: тя проверява всички имоти и казва общата цена за престоя.
+- Ако датите са заети, не спирай: предложи другите свободни дати от резултата с цената им.
+- Препоръчай имот, който пасва на хората (капацитет, домашен любимец), само с факти от данните.
+- Без натиск и без измислена спешност. Цени казваш само от резултата на проверката.
+` : ''}${faqsText ? `\nЧЕСТО ЗАДАВАНИ ВЪПРОСИ:\n${faqsText}\n` : ''}${profile.booking_rules ? `\nПРАВИЛА:\n${profile.booking_rules}\n` : ''}${profile.website_content ? `\nДОПЪЛНИТЕЛНА ИНФОРМАЦИЯ:\n${profile.website_content}\n` : ''}
 КАК ДА ЗАПИСВАШ ЗАПИТВАНЕ ЗА РЕЗЕРВАЦИЯ:
 1. Ако гостът пита за наличност → извикай get_available_room_types и съобщи резултата накратко
 2. Ако гостът иска да резервира → събери едно по едно: три имена, желан период, брой ВЪЗРАСТНИ и брой ДЕЦА. Телефонът се записва автоматично — НЕ питай за номер.
