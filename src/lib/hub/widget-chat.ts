@@ -57,6 +57,11 @@ function propertyLine(p: WidgetProperty): string {
   return `- ${p.name}: ${parts.join('; ')}`
 }
 
+/** Имотите като редове текст (за инструкциите на чата и на гласовия рецепционист). */
+export function propertiesText(props: WidgetProperty[]): string {
+  return props.map(propertyLine).join('\n')
+}
+
 export function buildWidgetPrompt(input: {
   businessName: string
   today: string

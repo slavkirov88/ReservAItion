@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { updateVapiAssistant } from '@/lib/vapi/vapi-service'
+import { loadVoiceProfile } from '@/lib/vapi/voice-profile'
 import type { FAQ } from '@/types/database'
 
 export async function GET() {
@@ -61,31 +63,14 @@ export async function PUT(request: Request) {
   // Sync to Vapi if assistant exists
   if (tenant.vapi_assistant_id) {
     try {
-      const { data: profile } = await supabase
-        .from('business_profiles')
-        .select('faqs, booking_rules, welcome_message_bg')
-        .eq('tenant_id', tenant.id)
-        .single()
-
-      const { data: roomTypesData } = await supabase
-        .from('room_types')
-        .select('name, capacity, price_per_night, description')
-        .eq('tenant_id', tenant.id)
-
       await updateVapiAssistant(tenant.vapi_assistant_id, {
         id: tenant.id,
         business_name: tenant.business_name,
         languages: tenant.languages,
-      }, {
-        room_types: roomTypesData || [],
-        faqs: profile?.faqs || [],
-        booking_rules: profile?.booking_rules || '',
-        welcome_message_bg: profile?.welcome_message_bg || 'Здравейте!',
-        address: tenant.address || '',
-        website_content: tenant.website_content || undefined,
-      })
-    } catch {
-      // Non-fatal
+      }, await loadVoiceProfile(supabase as unknown as SupabaseClient, tenant))
+    } catch (e) {
+      // Не спира записа, но да се вижда в логовете.
+      console.error('[settings/ai] vapi sync failed', e instanceof Error ? e.message : e)
     }
   }
 

@@ -1,4 +1,5 @@
 import { generateSystemPrompt } from '@/lib/ai/prompt-generator'
+import { appBase } from '@/lib/app-url'
 
 export interface VapiTenant {
   id: string
@@ -13,6 +14,8 @@ export interface VapiProfile {
   welcome_message_bg: string
   address: string
   website_content?: string
+  /** Имотите от хъба като текст; ако го има, заменя стаите. */
+  properties_text?: string
 }
 
 const VAPI_API = 'https://api.vapi.ai'
@@ -33,12 +36,16 @@ async function createOrUpdateVapiTools(tenantId: string, baseUrl: string): Promi
       type: 'function',
       function: {
         name: 'get_available_room_types',
-        description: 'Check which room types are available for specific dates. Always call this when the guest asks about availability or wants to book.',
+        description: 'Check what is available for specific dates and the total price for the stay. If everything is taken, the result also lists other free dates of the same length nearby: offer them to the guest. Always call this when the guest asks about availability or wants to book.',
         parameters: {
           type: 'object',
           properties: {
             check_in_date: { type: 'string', description: 'Check-in date YYYY-MM-DD' },
             check_out_date: { type: 'string', description: 'Check-out date YYYY-MM-DD' },
+            adults: { type: 'integer', description: 'Number of adults, if known' },
+            children: { type: 'integer', description: 'Number of children, if known' },
+            property: { type: 'string', description: 'Property name, only if the guest wants exactly that one (optional)' },
+            pets: { type: 'boolean', description: 'true if the guest comes with a pet (optional)' },
           },
           required: ['check_in_date', 'check_out_date'],
         },
@@ -60,7 +67,8 @@ async function createOrUpdateVapiTools(tenantId: string, baseUrl: string): Promi
             adults: { type: 'integer', description: 'Number of adults (do NOT include children here)' },
             children: { type: 'integer', description: 'Number of children. Use 0 if none.' },
             children_ages: { type: 'string', description: 'Ages of the children if any, e.g. "5 and 8". Leave empty when there are no children.' },
-            room_type: { type: 'string', description: 'Preferred room type name (optional)' },
+            room_type: { type: 'string', description: 'Preferred property or room name (optional)' },
+            pets: { type: 'boolean', description: 'true if the guest comes with a pet (optional)' },
             guest_email: { type: 'string', description: 'Guest email for confirmation, if the guest dictates one (optional)' },
           },
           required: ['guest_name', 'check_in_date'],
@@ -113,9 +121,10 @@ export async function createVapiAssistant(
     booking_rules: profile.booking_rules || '',
     welcome_message_bg: profile.welcome_message_bg,
     website_content: profile.website_content || undefined,
+    properties_text: profile.properties_text,
   }, tenant.languages || ['bg'])
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+  const baseUrl = appBase()
   const toolIds = await createOrUpdateVapiTools(tenant.id, baseUrl)
 
   const response = await fetch(`${VAPI_API}/assistant`, {
@@ -164,9 +173,10 @@ export async function updateVapiAssistant(
     booking_rules: profile.booking_rules || '',
     welcome_message_bg: profile.welcome_message_bg,
     website_content: profile.website_content || undefined,
+    properties_text: profile.properties_text,
   }, tenant.languages || ['bg'])
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+  const baseUrl = appBase()
   const toolIds = await createOrUpdateVapiTools(tenant.id, baseUrl)
 
   const response = await fetch(`${VAPI_API}/assistant/${assistantId}`, {

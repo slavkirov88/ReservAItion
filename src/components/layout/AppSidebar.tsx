@@ -9,7 +9,6 @@ import {
   Sun,
   CalendarDays,
   Building2,
-  BedDouble,
   Settings,
   CreditCard,
   Bot,
@@ -30,7 +29,7 @@ const navItems = [
   { href: '/today', label: 'Днес', icon: Sun },
   { href: '/reservations', label: 'Резервации', icon: CalendarDays },
   { href: '/properties', label: 'Имоти', icon: Building2, match: '/properties' },
-  { href: '/rooms', label: 'Стаи', icon: BedDouble },
+  // „Стаи“ е скрито: рецепционистът (чат и телефон) работи от имотите в хъба. Страницата /rooms още е достъпна.
   { href: '/analytics', label: 'Анализи', icon: BarChart2 },
   { href: '/subscription', label: 'Абонамент', icon: CreditCard },
 ]

@@ -2,6 +2,10 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { getInventory } from '@/lib/inventory'
 import { formatOffersBg } from '@/lib/inventory/format-bg'
+import { serviceDb } from '@/lib/hub/db'
+import { checkStay, loadHubAssistant, sendHubInquiry } from '@/lib/hub/guest-assistant'
+import { parseInquiry, parseStayQuery } from '@/lib/hub/widget-chat'
+import { VOICE_ERROR, VOICE_INQUIRY_FAIL, VOICE_INQUIRY_OK, voiceInquiryInput, voiceStayInput } from '@/lib/hub/voice-tools'
 
 interface ToolCallPayload {
   message?: {
@@ -69,6 +73,26 @@ export async function POST(
       return NextResponse.json({ results: [{ toolCallId, result }] })
     }
     return NextResponse.json({ result })
+  }
+
+  // Наемател с имоти в хъба: свободни дати, цени и запитване идват от хъба (като чата на сайта).
+  if (toolName === 'get_available_room_types' || toolName === 'send_booking_inquiry') {
+    try {
+      const hub = await loadHubAssistant(serviceDb(), tenantId)
+      if (hub) {
+        if (toolName === 'get_available_room_types') {
+          const q = parseStayQuery(voiceStayInput(parameters), hub.today)
+          return vapiResult(q.ok ? await checkStay(hub, q.value) : q.error)
+        }
+        const inq = parseInquiry(voiceInquiryInput(parameters, callerPhone))
+        if (!inq.ok) return vapiResult(inq.error)
+        const { ok } = await sendHubInquiry(hub, inq.value, 'phone')
+        return vapiResult(ok ? VOICE_INQUIRY_OK : VOICE_INQUIRY_FAIL)
+      }
+    } catch (e) {
+      console.error('[vapi] hub assistant error', e instanceof Error ? e.message : e)
+      return vapiResult(VOICE_ERROR)
+    }
   }
 
   const supabase = await createServiceClient()
