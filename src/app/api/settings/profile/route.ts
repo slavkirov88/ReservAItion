@@ -8,7 +8,7 @@ export async function GET() {
 
   const { data: tenant } = await supabase
     .from('tenants')
-    .select('business_name, slug, phone, address, languages, website_url, website_content, bank_iban, bank_name, company_name, company_address, deposit_percent')
+    .select('business_name, slug, phone, address, languages, website_url, website_content, bank_iban, bank_name, company_name, company_address, deposit_percent, alt_company_name, alt_bank_iban, alt_bank_name')
     .eq('owner_id', user.id)
     // Собственикът може да има няколко наематели (напр. демо): взима се най-старият, както в хъба.
     .order('created_at', { ascending: true })
@@ -24,7 +24,7 @@ export async function PUT(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const body = await request.json() as { business_name?: string; phone?: string; address?: string; bank_iban?: string; bank_name?: string; company_name?: string; company_address?: string; deposit_percent?: number }
+  const body = await request.json() as { business_name?: string; phone?: string; address?: string; bank_iban?: string; bank_name?: string; company_name?: string; company_address?: string; deposit_percent?: number; alt_company_name?: string; alt_bank_iban?: string; alt_bank_name?: string }
 
   const { data: own } = await supabase
     .from('tenants')
@@ -46,6 +46,9 @@ export async function PUT(request: Request) {
       company_name: body.company_name,
       company_address: body.company_address,
       deposit_percent: body.deposit_percent,
+      alt_company_name: body.alt_company_name,
+      alt_bank_iban: body.alt_bank_iban,
+      alt_bank_name: body.alt_bank_name,
       updated_at: new Date().toISOString(),
     })
     .eq('id', own.id)

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { parseNumField } from '@/lib/hub/setup-view'
@@ -10,12 +11,14 @@ import { Field, FieldGroup, SaveBar, UnitInput, useDraft } from './fields'
 import { sendJson, type Prop } from './shared'
 
 const s = (v: number | string | null | undefined) => (v == null ? '' : String(v))
+const ACCOUNTS = [{ value: 'main', label: 'Основна сметка' }, { value: 'alt', label: 'Втора сметка' }]
 
 export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
   const { draft, set, dirty } = useDraft({
     ownerName: s(p.ownerName), city: s(p.city), building: s(p.building), capacityGuests: s(p.capacityGuests),
     minStay: s(p.minStay), managementFeePct: s(p.managementFeePct), bookingCommissionPct: s(p.bookingCommissionPct), propertyNotes: s(p.propertyNotes),
     estiEnabled: p.estiEnabled, estiFloor: s(p.estiFloor), estiRoom: s(p.estiRoom), estiUin: s(p.estiUin),
+    depositAccount: p.depositAccount ?? 'main',
   })
   const [saving, setSaving] = useState(false)
   const [cities, setCities] = useState<string[]>([])
@@ -30,6 +33,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
       capacityGuests: parseNumField(draft.capacityGuests), minStay: parseNumField(draft.minStay),
       managementFeePct: parseNumField(draft.managementFeePct), bookingCommissionPct: parseNumField(draft.bookingCommissionPct), propertyNotes: draft.propertyNotes,
       estiEnabled: draft.estiEnabled, estiFloor: draft.estiFloor, estiRoom: draft.estiRoom, estiUin: draft.estiUin,
+      depositAccount: draft.depositAccount,
     })
     setSaving(false)
     if (err) { toast.error(err); return }
@@ -46,6 +50,12 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
         </Field>
         <Field id="bookingCommissionPct" label="Комисионна на Booking" hint="Смята се сама от сумата на Booking резервациите. Празно = 18 %.">
           <UnitInput id="bookingCommissionPct" unit="%" type="number" min={0} max={100} step="0.01" placeholder="18" value={draft.bookingCommissionPct} onChange={v => set({ bookingCommissionPct: v })} />
+        </Field>
+        <Field id="depositAccount" label="Сметка за капаро" hint="Коя сметка от Профила да получи гостът в съобщението за капаро.">
+          <Select value={draft.depositAccount} onValueChange={v => set({ depositAccount: v === 'alt' ? 'alt' : 'main' })} items={ACCOUNTS}>
+            <SelectTrigger id="depositAccount" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>{ACCOUNTS.map(a => <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>)}</SelectContent>
+          </Select>
         </Field>
       </FieldGroup>
       <FieldGroup title="Къде е и колко побира">
