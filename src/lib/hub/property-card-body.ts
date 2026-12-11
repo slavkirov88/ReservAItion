@@ -32,6 +32,7 @@ const schema = z.object({
   estiFloor: textOrNull(10),
   estiRoom: textOrNull(10),
   estiUin: textOrNull(40),
+  depositAccount: z.enum(['main', 'alt']).optional(),
 })
 
 /** Само подадените полета. Липсващо = не се променя, null = изчиства. */
@@ -65,6 +66,7 @@ const COLUMNS: Record<keyof PropertyCardPatch, string> = {
   estiFloor: 'esti_floor',
   estiRoom: 'esti_room',
   estiUin: 'esti_uin',
+  depositAccount: 'deposit_account',
 }
 
 export function toDbColumns(patch: PropertyCardPatch): Record<string, unknown> {
@@ -75,7 +77,7 @@ export function toDbColumns(patch: PropertyCardPatch): Record<string, unknown> {
   return out
 }
 
-export const PROPERTY_CARD_SELECT = 'owner_name, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, booking_commission_pct, property_notes, city, building, capacity_guests, pets_allowed, pet_fee, pet_fee_mode, esti_enabled, esti_floor, esti_room, esti_uin'
+export const PROPERTY_CARD_SELECT = 'owner_name, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, booking_commission_pct, property_notes, city, building, capacity_guests, pets_allowed, pet_fee, pet_fee_mode, esti_enabled, esti_floor, esti_room, esti_uin, deposit_account'
 
 const numOrNull = (v: unknown): number | null => (v == null ? null : Number(v))
 
@@ -100,5 +102,6 @@ export function cardFromRow(r: Record<string, unknown>) {
     estiFloor: r.esti_floor == null ? null : String(r.esti_floor),
     estiRoom: r.esti_room == null ? null : String(r.esti_room),
     estiUin: r.esti_uin == null ? null : String(r.esti_uin),
+    depositAccount: (r.deposit_account === 'alt' ? 'alt' : 'main') as 'main' | 'alt',
   }
 }

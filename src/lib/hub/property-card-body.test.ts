@@ -69,7 +69,7 @@ describe('toDbColumns / cardFromRow', () => {
   })
   it('превръща числа от низове и пази null', () => {
     expect(cardFromRow({ owner_name: null, nightly_rate: '80.00', weekend_rate: null, cleaning_fee: '30', min_stay: 2, management_fee_pct: '20.50', booking_commission_pct: '15', property_notes: 'wifi' }))
-      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, bookingCommissionPct: 15, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null, petsAllowed: false, petFee: null, petFeeMode: 'stay', estiEnabled: false, estiFloor: null, estiRoom: null, estiUin: null })
+      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, bookingCommissionPct: 15, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null, petsAllowed: false, petFee: null, petFeeMode: 'stay', estiEnabled: false, estiFloor: null, estiRoom: null, estiUin: null, depositAccount: 'main' })
   })
 })
 

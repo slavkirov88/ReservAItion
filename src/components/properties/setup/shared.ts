@@ -8,6 +8,8 @@ export type Prop = {
   city: string | null; building: string | null; capacityGuests: number | null
   petsAllowed: boolean; petFee: number | null; petFeeMode: 'stay' | 'night'
   estiEnabled: boolean; estiFloor: string | null; estiRoom: string | null; estiUin: string | null
+  /** Коя банкова сметка от Профила се праща за капаро. */
+  depositAccount: 'main' | 'alt'
   seasonRates: { seasonId: string; nightlyRate: number; weekendRate: number | null }[]
 }
 export type Season = { id: string; name: string; startDate: string; endDate: string }

@@ -11,6 +11,9 @@ interface ProfileData {
   phone: string
   address: string
   bank_iban: string
+  alt_company_name: string
+  alt_bank_iban: string
+  alt_bank_name: string
   bank_name: string
   company_name: string
   company_address: string
@@ -18,7 +21,7 @@ interface ProfileData {
 }
 
 export function ProfileEditor() {
-  const [data, setData] = useState<ProfileData>({ business_name: '', phone: '', address: '', bank_iban: '', bank_name: '', company_name: '', company_address: '', deposit_percent: 30 })
+  const [data, setData] = useState<ProfileData>({ business_name: '', phone: '', address: '', bank_iban: '', bank_name: '', company_name: '', company_address: '', deposit_percent: 30, alt_company_name: '', alt_bank_iban: '', alt_bank_name: '' })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -27,7 +30,7 @@ export function ProfileEditor() {
     fetch('/api/settings/profile')
       .then(r => r.json())
       .then((d: ProfileData) => {
-        setData({ business_name: d.business_name || '', phone: d.phone || '', address: d.address || '', bank_iban: d.bank_iban || '', bank_name: d.bank_name || '', company_name: d.company_name || '', company_address: d.company_address || '', deposit_percent: d.deposit_percent ?? 30 })
+        setData({ business_name: d.business_name || '', phone: d.phone || '', address: d.address || '', bank_iban: d.bank_iban || '', bank_name: d.bank_name || '', company_name: d.company_name || '', company_address: d.company_address || '', deposit_percent: d.deposit_percent ?? 30, alt_company_name: d.alt_company_name || '', alt_bank_iban: d.alt_bank_iban || '', alt_bank_name: d.alt_bank_name || '' })
         setLoading(false)
       })
       .catch(() => setLoading(false))
@@ -83,7 +86,8 @@ export function ProfileEditor() {
           />
         </div>
         <div className="border-t pt-4 mt-2">
-          <h3 className="text-sm font-semibold mb-3">Банкови данни и капаро</h3>
+          <h3 className="text-sm font-semibold mb-1">Основна сметка за капаро</h3>
+          <p className="text-xs text-muted-foreground mb-3">Ползва се по подразбиране за всички имоти.</p>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Фирма (юридическо лице)</Label>
@@ -116,6 +120,36 @@ export function ProfileEditor() {
                 onChange={e => setData(d => ({ ...d, bank_name: e.target.value }))}
                 placeholder="UniCredit Bulbank"
               />
+            </div>
+            <div className="border-t pt-4">
+              <h3 className="text-sm font-semibold mb-1">Втора сметка за капаро</h3>
+              <p className="text-xs text-muted-foreground mb-3">За имотите, на които в картата (Имоти → Данни) е избрано „Втора сметка“.</p>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Фирма (получател)</Label>
+                  <Input
+                    value={data.alt_company_name}
+                    onChange={e => setData(d => ({ ...d, alt_company_name: e.target.value }))}
+                    placeholder="Празно = същата фирма като основната"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>IBAN</Label>
+                  <Input
+                    value={data.alt_bank_iban}
+                    onChange={e => setData(d => ({ ...d, alt_bank_iban: e.target.value }))}
+                    placeholder="BG80BNBG96611020345678"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Банка</Label>
+                  <Input
+                    value={data.alt_bank_name}
+                    onChange={e => setData(d => ({ ...d, alt_bank_name: e.target.value }))}
+                    placeholder="UniCredit Bulbank"
+                  />
+                </div>
+              </div>
             </div>
             <div className="space-y-2">
               <Label>Капаро (%)</Label>

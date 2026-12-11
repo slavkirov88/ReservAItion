@@ -3,6 +3,7 @@ import { requireTenant } from '@/lib/hub/db'
 import { addDays, nightsBetween, todayInSofia } from '@/lib/hub/dates'
 import { findClash } from '@/lib/hub/conflicts'
 import { depositMessage, holdExpiresAt } from '@/lib/hub/holds'
+import { depositAccountKey, pickDepositAccount } from '@/lib/hub/bank-account'
 import { loadOccupancy } from '@/lib/hub/occupancy-store'
 import { parseReservationBody } from '@/lib/hub/reservation-body'
 import { reservationUrl } from '@/lib/app-url'
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
   const b = parsed.value
 
-  const { data: property } = await ctx.db.from('properties').select('id, name, pets_allowed').eq('id', b.propertyId).single()
+  const { data: property } = await ctx.db.from('properties').select('id, name, pets_allowed, deposit_account').eq('id', b.propertyId).single()
   if (!property) return NextResponse.json({ error: 'Имотът не е намерен' }, { status: 404 })
   if (b.hasPet && property.pets_allowed !== true) {
     return NextResponse.json({ error: 'Този имот не приема домашни любимци' }, { status: 400 })
@@ -51,12 +52,13 @@ export async function POST(request: Request) {
   if (error?.code === '23P01') return NextResponse.json({ error: 'Датите току-що бяха заети от друга резервация. Избери други дати.' }, { status: 409 })
   if (error || !res) return NextResponse.json({ error: error?.message ?? 'Неуспешен запис' }, { status: 500 })
 
-  const t = ctx.tenant
+  // Сметката зависи от имота: основната или втората (Профил).
+  const account = pickDepositAccount(ctx.tenant, depositAccountKey(property.deposit_account))
   const message = isHold && expires
     ? depositMessage({
         guestName: b.guestName, property: property.name, checkIn: b.checkIn, checkOut: b.checkOut,
-        amount: b.depositAmount ?? null, iban: t.bank_iban ?? '(добави IBAN в профила)', bankName: t.bank_name ?? '',
-        company: t.company_name ?? t.business_name, expiresAt: expires,
+        amount: b.depositAmount ?? null, iban: account.iban, bankName: account.bankName,
+        company: account.company, expiresAt: expires,
       })
     : null
 

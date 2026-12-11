@@ -10,7 +10,10 @@ export function serviceDb(): SupabaseClient {
 
 export interface TenantContext {
   tenantId: string
-  tenant: { id: string; business_name: string; bank_iban: string | null; bank_name: string | null; company_name: string | null; deposit_percent: number | null }
+  tenant: {
+    id: string; business_name: string; bank_iban: string | null; bank_name: string | null; company_name: string | null; deposit_percent: number | null
+    alt_bank_iban: string | null; alt_bank_name: string | null; alt_company_name: string | null
+  }
   /** сесиен клиент: RLS важи. Ако собственикът има няколко наематели, се взема най-старият. */
   db: SupabaseClient
 }
@@ -22,7 +25,7 @@ export async function requireTenant(): Promise<TenantContext | null> {
   const db = supabase as unknown as SupabaseClient
   const { data: tenant } = await db
     .from('tenants')
-    .select('id, business_name, bank_iban, bank_name, company_name, deposit_percent')
+    .select('id, business_name, bank_iban, bank_name, company_name, deposit_percent, alt_bank_iban, alt_bank_name, alt_company_name')
     .eq('owner_id', user.id)
     .order('created_at', { ascending: true })
     .limit(1)
