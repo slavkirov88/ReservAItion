@@ -36,8 +36,16 @@ export async function GET(
     .eq('tenant_id', tenant.id)
     .single()
 
+  // Наемател с имоти в хъба: чатът отговаря от тях (свободни дати, цени, условия).
+  const { count: hubProperties } = await supabase
+    .from('properties')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenant.id)
+    .eq('active', true)
+
   return NextResponse.json({
     businessName: tenant.business_name,
+    chatPath: (hubProperties ?? 0) > 0 ? `/api/widget/${apiKey}/hub-chat` : `/api/chat/${apiKey}`,
     welcomeMessage: profile?.welcome_message_bg || 'Здравейте! Как мога да ви помогна?',
     language: 'bg',
   }, {

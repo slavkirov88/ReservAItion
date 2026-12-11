@@ -20,8 +20,8 @@
     return Math.random().toString(36).slice(2) + Date.now().toString(36);
   }
 
-  // Fetch config
-  fetch(appUrl + '/api/widget/' + apiKey + '/config')
+  // Fetch config (chatPath: hub-chat for tenants with properties in the hub)
+  var configReady = fetch(appUrl + '/api/widget/' + apiKey + '/config')
     .then(function (r) { return r.json(); })
     .then(function (data) {
       config = data;
@@ -164,10 +164,13 @@
     var botDiv = addMessage('...', 'bot');
     var fullText = '';
 
-    fetch(appUrl + '/api/chat/' + apiKey, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text, history: history, sessionId: sessionId }),
+    configReady.then(function () {
+      var path = config.chatPath || ('/api/chat/' + apiKey);
+      return fetch(appUrl + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, history: history, sessionId: sessionId }),
+      });
     })
       .then(function (response) {
         var reader = response.body.getReader();
