@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import { appBase } from '@/lib/app-url'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export default async function WidgetPage() {
@@ -11,9 +12,12 @@ export default async function WidgetPage() {
     .from('tenants')
     .select('public_api_key')
     .eq('owner_id', user.id)
-    .single()
+    // Собственикът може да има няколко наематели (напр. демо): взима се най-старият, както в хъба.
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://receptai.bg'
+  const appUrl = appBase()
   const embedCode = tenant
     ? `<script src="${appUrl}/widget.js" data-key="${tenant.public_api_key}" data-url="${appUrl}"></script>`
     : ''

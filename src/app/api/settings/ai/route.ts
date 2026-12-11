@@ -12,7 +12,10 @@ export async function GET() {
     .from('tenants')
     .select('id')
     .eq('owner_id', user.id)
-    .single()
+    // Собственикът може да има няколко наематели (напр. демо): взима се най-старият, както в хъба.
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
 
   if (!tenant) return NextResponse.json({ error: 'No tenant' }, { status: 404 })
 
@@ -41,7 +44,10 @@ export async function PUT(request: Request) {
     .from('tenants')
     .select('id, business_name, languages, address, vapi_assistant_id, website_content')
     .eq('owner_id', user.id)
-    .single()
+    // Собственикът може да има няколко наематели (напр. демо): взима се най-старият, както в хъба.
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
 
   if (!tenant) return NextResponse.json({ error: 'No tenant' }, { status: 404 })
 

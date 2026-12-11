@@ -10,7 +10,10 @@ export async function GET() {
     .from('tenants')
     .select('business_name, slug, phone, address, languages, website_url, website_content, bank_iban, bank_name, company_name, company_address, deposit_percent')
     .eq('owner_id', user.id)
-    .single()
+    // Собственикът може да има няколко наематели (напр. демо): взима се най-старият, както в хъба.
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
 
   if (!tenant) return NextResponse.json({ error: 'No tenant' }, { status: 404 })
   return NextResponse.json(tenant)
@@ -22,6 +25,15 @@ export async function PUT(request: Request) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await request.json() as { business_name?: string; phone?: string; address?: string; bank_iban?: string; bank_name?: string; company_name?: string; company_address?: string; deposit_percent?: number }
+
+  const { data: own } = await supabase
+    .from('tenants')
+    .select('id')
+    .eq('owner_id', user.id)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+  if (!own) return NextResponse.json({ error: 'No tenant' }, { status: 404 })
 
   const { data: tenant, error } = await supabase
     .from('tenants')
@@ -36,7 +48,7 @@ export async function PUT(request: Request) {
       deposit_percent: body.deposit_percent,
       updated_at: new Date().toISOString(),
     })
-    .eq('owner_id', user.id)
+    .eq('id', own.id)
     .select('id')
     .single()
 
