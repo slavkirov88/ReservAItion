@@ -6,15 +6,25 @@ import { sendTelegram } from '@/lib/lead-notify'
 
 export const maxDuration = 30
 
-/** Веднъж дневно: кои гости пристигат утре в имот с ЕСТИ, без попълнена регистрация. */
+/** Колко дни след напускане пазим личните данни на гостите. */
+const ESTI_KEEP_DAYS = 30
+
+/**
+ * Веднъж дневно: трие личните данни на гостите 30 дни след напускане
+ * и напомня кои гости пристигат утре в имот с ЕСТИ без попълнена регистрация.
+ */
 export async function GET(request: Request) {
   if (!cronAuthorized(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const db = serviceDb()
-  const tomorrow = addDays(todayInSofia(), 1)
+  const today = todayInSofia()
+  const tomorrow = addDays(today, 1)
+
+  const { data: purged, error: purgeErr } = await db.rpc('purge_esti_guests', { p_cutoff: addDays(today, -ESTI_KEEP_DAYS) })
+  if (purgeErr) console.error('[Cron] hub-esti: purge failed', purgeErr.message)
 
   const { data: props, error: pErr } = await db.from('properties').select('id, name').eq('esti_enabled', true)
   if (pErr) return NextResponse.json({ error: pErr.message }, { status: 500 })
-  if (!props?.length) return NextResponse.json({ missing: 0 })
+  if (!props?.length) return NextResponse.json({ missing: 0, purged })
   const names = new Map(props.map(p => [String(p.id), String(p.name)]))
   const ids = [...names.keys()]
 
@@ -33,12 +43,12 @@ export async function GET(request: Request) {
     ...(res ?? []).map(r => `${names.get(String(r.property_id)) ?? 'имот'}: ${r.guest_name || 'гост'}`),
     ...(blocks ?? []).map(b => `${names.get(String(b.property_id)) ?? 'имот'}: ${b.channel === 'airbnb' ? 'Airbnb' : 'Booking'}`),
   ].sort((a, b) => a.localeCompare(b, 'bg'))
-  if (lines.length === 0) return NextResponse.json({ missing: 0 })
+  if (lines.length === 0) return NextResponse.json({ missing: 0, purged })
 
   const sent = await sendTelegram('Утре пристигат без ЕСТИ регистрация', {
     Гости: lines.join('\n'),
     Какво: 'Прати им линка за госта. Кодът за вратата се показва след регистрацията.',
   })
   if (!sent) console.error('[Cron] hub-esti: reminder not delivered')
-  return NextResponse.json({ missing: lines.length, sent })
+  return NextResponse.json({ missing: lines.length, sent, purged })
 }

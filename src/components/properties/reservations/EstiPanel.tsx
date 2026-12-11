@@ -11,7 +11,7 @@ type State = { enabled: boolean; expected: number | null; persons: EstiPerson[];
 
 const tone: Record<string, string> = {
   done: 'bg-emerald-500/15 text-emerald-300', partial: 'bg-amber-500/15 text-amber-300',
-  missing: 'bg-red-500/15 text-red-300', unlocked: 'bg-zinc-500/20 text-zinc-300',
+  missing: 'bg-red-500/15 text-red-300', unlocked: 'bg-zinc-500/20 text-zinc-300', purged: 'bg-zinc-500/20 text-zinc-400',
 }
 
 /** ЕСТИ блок в резервацията: статус, гостите, линк за Booking/Airbnb, ръчно отключване. */

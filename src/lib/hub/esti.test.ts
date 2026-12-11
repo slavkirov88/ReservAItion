@@ -77,6 +77,10 @@ describe('estiStatus', () => {
   it('по-малко гости от резервацията е предупреждение', () => {
     expect(estiStatus({ ...s, count: 2, submittedAt: 'x' })).toMatchObject({ kind: 'partial', label: 'ЕСТИ 2/3', warn: 'Регистрирани 2 от 3 гости' })
   })
+  it('изтрити данни след 30 дни', () => {
+    expect(estiStatus({ ...s, count: 0, submittedAt: 'x', purgedAt: 'y' })).toEqual({ kind: 'purged', label: 'ЕСТИ: данните са изтрити', warn: null, exported: true })
+    expect(estiStatus({ ...s, enabled: false, purgedAt: 'y' })).toEqual({ kind: 'off' })
+  })
   it('готово и подадено', () => {
     expect(estiStatus({ ...s, count: 3, submittedAt: 'x' })).toMatchObject({ kind: 'done', label: 'ЕСТИ ✓', exported: false })
     expect(estiStatus({ ...s, count: 3, exportedCount: 3, submittedAt: 'x' })).toMatchObject({ label: 'ЕСТИ ✓ подадено', exported: true })
