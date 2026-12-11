@@ -17,8 +17,8 @@ function target(req: Request): { kind: Kind; id: string } | null {
 
 async function loadStay(ctx: TenantContext, kind: Kind, id: string) {
   const cols = kind === 'reservation'
-    ? 'id, property_id, guests_count, adults, children, esti_submitted_at, esti_unlocked_at'
-    : 'id, property_id, guest_info, esti_submitted_at, esti_unlocked_at'
+    ? 'id, property_id, guests_count, adults, children, esti_submitted_at, esti_unlocked_at, esti_purged_at'
+    : 'id, property_id, guest_info, esti_submitted_at, esti_unlocked_at, esti_purged_at'
   const { data, error } = await ctx.db.from(stayTable(kind)).select(cols).eq('id', id).maybeSingle()
   if (error || !data) return null
   const row = data as unknown as Record<string, unknown>
@@ -35,6 +35,7 @@ async function loadStay(ctx: TenantContext, kind: Kind, id: string) {
     propertyId: row.property_id == null ? null : String(row.property_id), expected,
     submittedAt: row.esti_submitted_at == null ? null : String(row.esti_submitted_at),
     unlockedAt: row.esti_unlocked_at == null ? null : String(row.esti_unlocked_at),
+    purgedAt: row.esti_purged_at == null ? null : String(row.esti_purged_at),
   }
 }
 
@@ -58,7 +59,7 @@ export async function GET(req: Request) {
     expected: stay.expected,
     persons: list.map(personFromRow),
     exportedCount,
-    status: estiStatus({ enabled, expected: stay.expected, count: list.length, exportedCount, submittedAt: stay.submittedAt, unlockedAt: stay.unlockedAt }),
+    status: estiStatus({ enabled, expected: stay.expected, count: list.length, exportedCount, submittedAt: stay.submittedAt, unlockedAt: stay.unlockedAt, purgedAt: stay.purgedAt }),
   })
 }
 
@@ -70,6 +71,7 @@ export async function PUT(req: Request) {
   if (!t) return NextResponse.json({ error: 'Невалидни параметри' }, { status: 400 })
   const stay = await loadStay(ctx, t.kind, t.id)
   if (!stay || !stay.propertyId) return NextResponse.json({ error: 'Не е намерено' }, { status: 404 })
+  if (stay.purgedAt) return NextResponse.json({ error: 'Данните на гостите са изтрити 30 дни след напускане.' }, { status: 409 })
   let body: unknown
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Невалидно тяло на заявката' }, { status: 400 }) }
   const parsed = parseEstiSubmission(body)

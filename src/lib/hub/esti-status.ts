@@ -6,17 +6,20 @@ export interface EstiStatusInput {
   exportedCount: number
   submittedAt: string | null
   unlockedAt: string | null
+  /** Кога личните данни са изтрити (30 дни след напускане). */
+  purgedAt?: string | null
 }
 
 export type EstiStatus =
   | { kind: 'off' }
-  | { kind: 'missing' | 'partial' | 'done' | 'unlocked'; label: string; warn: string | null; exported: boolean }
+  | { kind: 'missing' | 'partial' | 'done' | 'unlocked' | 'purged'; label: string; warn: string | null; exported: boolean }
 
 /** Отключен ли е кодът за вратата: гостът е изпратил регистрацията или Slav я е отключил. */
 export const estiCleared = (submittedAt: string | null, unlockedAt: string | null) => submittedAt != null || unlockedAt != null
 
 export function estiStatus(i: EstiStatusInput): EstiStatus {
   if (!i.enabled) return { kind: 'off' }
+  if (i.purgedAt != null && i.count === 0) return { kind: 'purged', label: 'ЕСТИ: данните са изтрити', warn: null, exported: true }
   const exported = i.count > 0 && i.exportedCount === i.count
   const partialExport = i.exportedCount > 0 && i.exportedCount < i.count
   const exportWarn = partialExport ? 'Част от гостите не са подадени в ЕСТИ' : null
