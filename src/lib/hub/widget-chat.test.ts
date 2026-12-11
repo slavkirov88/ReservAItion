@@ -1,5 +1,5 @@
 import {
-  buildWidgetPrompt, cleanHistory, formatWidgetAvailability, inquiryFields, matchProperty,
+  buildWidgetPrompt, cleanHistory, filterProperties, findAlternatives, formatWidgetAvailability, inquiryFields, matchProperty,
   parseInquiry, parseStayQuery, widgetPropertyFromRow, WIDGET_MAX_HISTORY,
 } from './widget-chat'
 import { findAvailability } from './availability'
@@ -133,5 +133,53 @@ describe('cleanHistory', () => {
     expect(h.length).toBeLessThanOrEqual(WIDGET_MAX_HISTORY)
     expect(h[0].content.length).toBe(4000)
     expect(cleanHistory('nope')).toEqual([])
+  })
+})
+
+describe('findAlternatives', () => {
+  const p = widgetPropertyFromRow({ ...row, min_stay: null })
+  const busy = (start: string, end: string) => ({ p5: [{ refId: 'b', start, end, source: 'airbnb' as const, label: 'x' }] })
+  const base = { properties: [p], today: '2027-06-01', checkIn: '2027-07-10', checkOut: '2027-07-13' }
+
+  it('finds the nearest free windows of the same length, sorted by date, without overlap', () => {
+    const alts = findAlternatives({ ...base, occupancy: busy('2027-07-08', '2027-07-15') })
+    expect(alts.map(a => [a.checkIn, a.checkOut])).toEqual([
+      ['2027-07-05', '2027-07-08'], ['2027-07-15', '2027-07-18'], ['2027-07-18', '2027-07-21'],
+    ])
+    expect(alts[0].free[0].quote?.nights).toBe(3)
+  })
+  it('never suggests dates in the past', () => {
+    const alts = findAlternatives({ ...base, today: '2027-07-09', occupancy: busy('2027-07-08', '2027-07-15') })
+    expect(alts.every(a => a.checkIn >= '2027-07-09')).toBe(true)
+  })
+  it('skips windows below the minimum stay and returns none when all is busy', () => {
+    expect(findAlternatives({ ...base, occupancy: busy('2027-06-01', '2027-08-30') })).toEqual([])
+    const strict = widgetPropertyFromRow({ ...row, min_stay: 5 })
+    expect(findAlternatives({ ...base, properties: [strict], occupancy: busy('2027-07-08', '2027-07-15') })).toEqual([])
+  })
+  it('is shown to the model when the asked dates are taken', () => {
+    const q = { checkIn: base.checkIn, checkOut: base.checkOut }
+    const occ = busy('2027-07-08', '2027-07-15')
+    const out = findAvailability({ from: q.checkIn, to: q.checkOut, properties: [p], occupancy: occ })
+    const text = formatWidgetAvailability(out, q, findAlternatives({ ...base, occupancy: occ }))
+    expect(text).toContain('Няма свободни имоти за този период.')
+    expect(text).toContain('ДРУГИ СВОБОДНИ ДАТИ')
+    expect(text).toContain('2027-07-05 до 2027-07-08:')
+  })
+})
+
+describe('filterProperties', () => {
+  const a5 = widgetPropertyFromRow(row)
+  const s222 = widgetPropertyFromRow({ id: 's', name: 'Студио 222', pets_allowed: false })
+  const q = { checkIn: '2027-07-01', checkOut: '2027-07-04' }
+  it('narrows to the asked property and to pet friendly ones', () => {
+    expect(filterProperties([a5, s222], { ...q, property: 'студио 222' }).list).toEqual([s222])
+    expect(filterProperties([a5, s222], { ...q, pets: true })).toEqual({ list: [a5], note: expect.stringContaining('домашни любимци') })
+    expect(filterProperties([a5, s222], { ...q, property: 'Студио 222', pets: true }).list).toEqual([])
+  })
+  it('falls back to all properties for an unknown name', () => {
+    const r = filterProperties([a5, s222], { ...q, property: 'Вила' })
+    expect(r.list).toHaveLength(2)
+    expect(r.note).toContain('Вила')
   })
 })

@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { fromMs, nightsBetween, toMs } from './dates'
-import type { AvailabilityOutput, AvailabilityProperty, AvailabilityResult } from './availability'
+import { addDays, fromMs, nightsBetween, toMs } from './dates'
+import { findAvailability, type AvailabilityInput, type AvailabilityOutput, type AvailabilityProperty, type AvailabilityResult } from './availability'
 
 /** Чат уиджетът на сайта: отговаря от имотите в хъба. Само чисти функции. */
 
@@ -8,6 +8,9 @@ export const WIDGET_MAX_NIGHTS = 60
 export const WIDGET_MAX_MESSAGE = 1000
 export const WIDGET_MAX_HISTORY = 20
 export const WIDGET_MAX_TOOL_ROUNDS = 4
+/** Колко дни преди и след исканите дати търсим други свободни дати. */
+export const WIDGET_ALT_SHIFT_DAYS = 14
+export const WIDGET_ALT_LIMIT = 3
 
 export interface WidgetProperty extends AvailabilityProperty {
   petsAllowed: boolean
@@ -72,6 +75,14 @@ export function buildWidgetPrompt(input: {
     input.bookingRules?.trim() ? `\nОБЩИ УСЛОВИЯ:\n${input.bookingRules.trim()}` : '',
     faqs ? `\nЧЕСТИ ВЪПРОСИ:\n${faqs}` : '',
     '',
+    'КАК ПРОДАВАШ:',
+    '- Ти си любезен и усмихнат домакин, който обича да помага, и добър търговец: целта ти е гостът да остави запитване.',
+    '- Задавай по един въпрос наведнъж, за да разбереш какво търси: дати, колко възрастни и деца, домашен любимец, какво е важно (близо до плажа, тишина, паркинг).',
+    '- Препоръчвай конкретен имот, който пасва на хората и датите, и кажи защо, само с факти от данните.',
+    '- Всеки отговор завършва със следваща стъпка или въпрос (напр. „Да ви го запазя ли? Оставете име и телефон.“).',
+    '- Ако датите са заети, не спирай там: предложи свободните алтернативи от check_availability с цената им, или по-кратък престой от частично свободните нощи.',
+    '- При колебание: напомни, че резервират директно при домакина, без посредник, и отговаряме лично. Без натиск и без измислена спешност или „последни места“.',
+    '',
     'ПРАВИЛА:',
     '- Отговаряй на езика, на който ти пише гостът. Кратко и ясно, до 4 изречения, топъл тон.',
     '- Пиши само обикновен текст: без markdown, без звездички, без заглавия. За списък ползвай нов ред и тире.',
@@ -91,21 +102,45 @@ const stayQuery = z.object({
   check_in: realDay,
   check_out: realDay,
   guests: z.coerce.number().int().min(1).max(30).optional(),
+  property: z.string().trim().max(120).optional(),
+  pets: z.boolean().optional(),
 })
 
-export type StayQuery = { checkIn: string; checkOut: string; guests?: number }
+export type StayQuery = { checkIn: string; checkOut: string; guests?: number; property?: string; pets?: boolean }
 
 /** Проверява входа на check_availability. Грешката е текст за модела. */
 export function parseStayQuery(raw: unknown, today: string): { ok: true; value: StayQuery } | { ok: false; error: string } {
   const p = stayQuery.safeParse(raw)
   if (!p.success) return { ok: false, error: 'Невалидни дати. Използвай формат YYYY-MM-DD.' }
-  const { check_in, check_out, guests } = p.data
+  const { check_in, check_out, guests, property, pets } = p.data
   if (check_in < today) return { ok: false, error: `Датата на пристигане е в миналото (днес е ${today}).` }
   if (check_out <= check_in) return { ok: false, error: 'Напускането трябва да е след пристигането.' }
   if (nightsBetween(check_in, check_out) > WIDGET_MAX_NIGHTS) {
     return { ok: false, error: `Мога да проверя най-много ${WIDGET_MAX_NIGHTS} нощувки наведнъж.` }
   }
-  return { ok: true, value: { checkIn: check_in, checkOut: check_out, ...(guests != null ? { guests } : {}) } }
+  return { ok: true, value: {
+    checkIn: check_in, checkOut: check_out,
+    ...(guests != null ? { guests } : {}), ...(property ? { property } : {}), ...(pets ? { pets } : {}),
+  } }
+}
+
+/** Имотите, които отговарят на желанията: конкретен имот и/или с домашен любимец. */
+export function filterProperties<T extends WidgetProperty>(props: T[], q: StayQuery): { list: T[]; note: string | null } {
+  let list = props
+  let note: string | null = null
+  if (q.property) {
+    const hit = matchProperty(props, q.property)
+    if (hit) list = [hit]
+    else note = `Няма имот с име „${q.property}“. Проверени са всички имоти.`
+  }
+  if (q.pets) {
+    const withPets = list.filter(p => p.petsAllowed)
+    note = withPets.length < list.length
+      ? [note, withPets.length ? 'Проверени са само имотите, които допускат домашни любимци.' : 'Избраният имот не допуска домашни любимци.'].filter(Boolean).join(' ')
+      : note
+    list = withPets
+  }
+  return { list, note }
 }
 
 function resultLine(r: AvailabilityResult): string {
@@ -118,10 +153,15 @@ function resultLine(r: AvailabilityResult): string {
 }
 
 /** Резултатът от проверката като текст за модела. Без имена на гости и без източници. */
-export function formatWidgetAvailability(out: AvailabilityOutput, q: StayQuery): string {
+export function formatWidgetAvailability(out: AvailabilityOutput, q: StayQuery, alternatives: StayAlternative[] = []): string {
   const head = `Период ${q.checkIn} до ${q.checkOut} (${nightsBetween(q.checkIn, q.checkOut)} нощувки)${q.guests ? `, ${q.guests} гости` : ''}.`
+  const alt = alternatives.length
+    ? ['ДРУГИ СВОБОДНИ ДАТИ СЪС СЪЩАТА ДЪЛЖИНА (предложи ги на госта):',
+        ...alternatives.map(a => `${a.checkIn} до ${a.checkOut}:\n${a.free.map(resultLine).join('\n')}`)]
+    : []
   if (out.free.length === 0 && out.almostFree.length === 0) {
-    return `${head}\nНяма свободни имоти за този период. Предложи други дати или гостът да остави телефон.`
+    return [head, 'Няма свободни имоти за този период.', ...alt,
+      ...(alt.length ? [] : [`Няма свободни дати и до ${WIDGET_ALT_SHIFT_DAYS} дни около тях. Попитай за други дати или предложи гостът да остави телефон.`])].join('\n')
   }
   const lines = [head]
   if (out.free.length) lines.push('СВОБОДНИ ЗА ЦЕЛИЯ ПЕРИОД:', ...out.free.map(resultLine))
@@ -131,7 +171,36 @@ export function formatWidgetAvailability(out: AvailabilityOutput, q: StayQuery):
     lines.push('ЧАСТИЧНО СВОБОДНИ (може да предложиш само тези нощи):')
     for (const r of partial) lines.push(`- ${r.name}: свободни нощите ${r.freeNights.join(', ')}`)
   }
+  if (!out.free.length) lines.push(...alt)
   return lines.join('\n')
+}
+
+export interface StayAlternative { checkIn: string; checkOut: string; free: AvailabilityResult[] }
+
+/**
+ * Свободни периоди със същата дължина около исканите дати: първо най-близките
+ * (+1, -1, +2, -2 ... дни), без минали дати и без периоди под минималния престой.
+ */
+export function findAlternatives(
+  input: Omit<AvailabilityInput, 'from' | 'to'> & { checkIn: string; checkOut: string; today: string },
+  maxShift = WIDGET_ALT_SHIFT_DAYS, limit = WIDGET_ALT_LIMIT,
+): StayAlternative[] {
+  const nights = nightsBetween(input.checkIn, input.checkOut)
+  const out: StayAlternative[] = []
+  for (let k = 1; k <= maxShift && out.length < limit; k++) {
+    for (const shift of [k, -k]) {
+      if (out.length >= limit) break
+      const from = addDays(input.checkIn, shift)
+      if (from < input.today) continue
+      const to = addDays(from, nights)
+      const free = findAvailability({ ...input, from, to }).free.filter(r => !r.minStayWarning)
+      if (free.length === 0) continue
+      // Пропускаме период, който се застъпва с вече предложен: иначе три варианта се различават с ден.
+      if (out.some(a => a.checkIn < to && a.checkOut > from)) continue
+      out.push({ checkIn: from, checkOut: to, free })
+    }
+  }
+  return out.sort((a, b) => a.checkIn.localeCompare(b.checkIn))
 }
 
 const inquirySchema = z.object({

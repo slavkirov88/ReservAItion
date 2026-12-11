@@ -3,15 +3,15 @@ export const runtime = 'nodejs'
 import Anthropic from '@anthropic-ai/sdk'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { serviceDb } from '@/lib/hub/db'
-import { todayInSofia } from '@/lib/hub/dates'
+import { addDays, todayInSofia } from '@/lib/hub/dates'
 import { findAvailability } from '@/lib/hub/availability'
 import { loadOccupancyMany } from '@/lib/hub/occupancy-store'
 import type { PricingSeason } from '@/lib/hub/pricing'
 import { loadSeasonRates, loadSeasons, ratesToMap, toPricingSeason } from '@/lib/hub/season-store'
 import { sendTelegram } from '@/lib/lead-notify'
 import {
-  WIDGET_MAX_MESSAGE, WIDGET_MAX_TOOL_ROUNDS, WIDGET_PROPERTY_SELECT,
-  buildWidgetPrompt, cleanHistory, formatWidgetAvailability, inquiryFields, matchProperty,
+  WIDGET_ALT_SHIFT_DAYS, WIDGET_MAX_MESSAGE, WIDGET_MAX_TOOL_ROUNDS, WIDGET_PROPERTY_SELECT,
+  buildWidgetPrompt, cleanHistory, filterProperties, findAlternatives, formatWidgetAvailability, inquiryFields, matchProperty,
   parseInquiry, parseStayQuery, widgetPropertyFromRow,
   type StayQuery, type WidgetFaq, type WidgetProperty,
 } from '@/lib/hub/widget-chat'
@@ -34,13 +34,15 @@ export async function OPTIONS() {
 const tools: Anthropic.Tool[] = [
   {
     name: 'check_availability',
-    description: 'Проверява кои имоти са свободни за период и колко струва престоят. Извиквай винаги, когато гостът пита за свободни дати или цена за конкретни дати.',
+    description: 'Проверява кои имоти са свободни за период и колко струва престоят. Ако всичко е заето, връща и други свободни дати със същата дължина до 2 седмици около тях. Извиквай винаги, когато гостът пита за свободни дати или цена за конкретни дати.',
     input_schema: {
       type: 'object',
       properties: {
         check_in: { type: 'string', description: 'Пристигане, YYYY-MM-DD' },
         check_out: { type: 'string', description: 'Напускане, YYYY-MM-DD' },
         guests: { type: 'integer', description: 'Брой гости, ако е известен' },
+        property: { type: 'string', description: 'Име на имот, само ако гостът иска точно него' },
+        pets: { type: 'boolean', description: 'true, ако гостът идва с домашен любимец' },
       },
       required: ['check_in', 'check_out'],
     },
@@ -78,6 +80,20 @@ async function availability(ctx: Ctx, q: StayQuery) {
   return findAvailability({ from: q.checkIn, to: q.checkOut, guests: q.guests, properties: ctx.properties, seasons: ctx.seasons, occupancy })
 }
 
+/** Проверка + други свободни дати наоколо, ако няма имот, свободен за целия период. */
+async function availabilityWithAlternatives(ctx: Ctx, q: StayQuery): Promise<string> {
+  const { list: properties, note } = filterProperties(ctx.properties, q)
+  if (properties.length === 0) return note ?? 'Няма подходящ имот.'
+  const from = addDays(q.checkIn, -WIDGET_ALT_SHIFT_DAYS)
+  const to = addDays(q.checkOut, WIDGET_ALT_SHIFT_DAYS)
+  const occupancy = await loadOccupancyMany(ctx.db, properties.map(p => p.id), from < ctx.today ? ctx.today : from, to)
+  const base = { guests: q.guests, properties, seasons: ctx.seasons, occupancy }
+  const out = findAvailability({ ...base, from: q.checkIn, to: q.checkOut })
+  const alternatives = out.free.length ? [] : findAlternatives({ ...base, checkIn: q.checkIn, checkOut: q.checkOut, today: ctx.today })
+  const text = formatWidgetAvailability(out, q, alternatives)
+  return note ? `${note}\n${text}` : text
+}
+
 async function runTool(ctx: Ctx, call: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> {
   const done = (content: string, isError = false): Anthropic.ToolResultBlockParam =>
     ({ type: 'tool_result', tool_use_id: call.id, content, ...(isError ? { is_error: true } : {}) })
@@ -85,7 +101,7 @@ async function runTool(ctx: Ctx, call: Anthropic.ToolUseBlock): Promise<Anthropi
     if (call.name === 'check_availability') {
       const q = parseStayQuery(call.input, ctx.today)
       if (!q.ok) return done(q.error, true)
-      return done(formatWidgetAvailability(await availability(ctx, q.value), q.value))
+      return done(await availabilityWithAlternatives(ctx, q.value))
     }
     if (call.name === 'send_inquiry') {
       const inq = parseInquiry(call.input)
