@@ -15,10 +15,16 @@ import type { CleaningJob } from '@/lib/hub/cleaning'
 // Публична страница: токенът в адреса е единственото удостоверяване.
 // Не показваме имена, телефони, имейли и етикети на резервации.
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = {
-  title: 'График',
-  robots: { index: false, follow: false },
-  referrer: 'no-referrer',
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params
+  return {
+    title: 'График',
+    robots: { index: false, follow: false },
+    referrer: 'no-referrer',
+    manifest: isValidToken(token) ? `/api/pwa/manifest?k=v&t=${token}` : undefined,
+    icons: { apple: '/icons/apple-touch-icon.png' },
+    appleWebApp: { capable: true, title: 'График', statusBarStyle: 'black-translucent' },
+  }
 }
 
 const BADGE_CLASS = { red: 'bg-red-600 text-white', blue: 'bg-blue-600 text-white', gray: 'bg-gray-600 text-white' } as const
@@ -87,6 +93,7 @@ export default async function SharedPage({ params, searchParams }: {
             )
           })}
         </details>
+        <p className="text-center text-xs text-gray-500 print:hidden">Съвет: в менюто на браузъра избери „Добави към началния екран“ и ще отваряш графика с една иконка.</p>
       </main>
     )
   }
@@ -173,6 +180,7 @@ export default async function SharedPage({ params, searchParams }: {
           </div>
         ))}
       </section>
+      <p className="text-center text-xs text-gray-500 print:hidden">Съвет: в менюто на браузъра избери „Добави към началния екран“ и ще отваряш отчета с една иконка.</p>
     </main>
   )
 }

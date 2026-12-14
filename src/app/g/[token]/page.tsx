@@ -22,10 +22,16 @@ import { CATEGORY_LABELS, PLACE_COLUMNS, groupPlaces, normCity, placeFor, placeF
 
 // Публична страница: токенът в адреса е единственото удостоверяване. Показва само малкото име на госта.
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = {
-  title: 'Вашият престой · Your stay',
-  robots: { index: false, follow: false },
-  referrer: 'no-referrer',
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params
+  return {
+    title: 'Вашият престой · Your stay',
+    robots: { index: false, follow: false },
+    referrer: 'no-referrer',
+    manifest: isGuestToken(token) ? `/api/pwa/manifest?k=g&t=${token}` : undefined,
+    icons: { apple: '/icons/apple-touch-icon.png' },
+    appleWebApp: { capable: true, title: 'Моят престой', statusBarStyle: 'black-translucent' },
+  }
 }
 
 const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
