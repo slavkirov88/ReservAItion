@@ -1,4 +1,4 @@
-import { prepText, jobTitle, jobBadge, jobInstructions, ownerRows, isValidToken, parseWeek } from './cleaner-view'
+import { prepText, jobTitle, jobBadge, jobInstructions, ownerRows, isValidToken, parseWeek, turnoverState } from './cleaner-view'
 import type { GuestPrep, OccupancyItem } from './types'
 
 const base: GuestPrep = { adults: 2, children: 0, cot: false, extraTowels: 0, extraSheets: 0, note: '', known: true }
@@ -66,5 +66,14 @@ describe('parseWeek', () => {
   it('невалидни стойности дават null', () => {
     for (const w of [undefined, '', 'x', '2026-02-30', '2026-13-01', '2026-1-1', '2026-12-07x'])
       expect(parseWeek(w)).toBeNull()
+  })
+})
+
+describe('turnoverState', () => {
+  it('is free when the guests pressed the button, waiting otherwise, only for today\'s turnover', () => {
+    expect(turnoverState({ kind: 'turnover', date: '2027-07-10', left: true }, '2027-07-10')).toBe('free')
+    expect(turnoverState({ kind: 'turnover', date: '2027-07-10', left: false }, '2027-07-10')).toBe('waiting')
+    expect(turnoverState({ kind: 'turnover', date: '2027-07-11', left: true }, '2027-07-10')).toBeNull()
+    expect(turnoverState({ kind: 'midstay', date: '2027-07-10', left: false }, '2027-07-10')).toBeNull()
   })
 })

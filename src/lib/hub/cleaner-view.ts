@@ -69,3 +69,12 @@ export function parseWeek(week: string | undefined): string | null {
   if (!week || !/^\d{4}-\d{2}-\d{2}$/.test(week)) return null
   return fromMs(toMs(week)) === week ? week : null
 }
+
+/**
+ * Състояние на смяната за днес: гостите натиснаха "Напуснахме стаята" (свободно) или още не са (чакай).
+ * За другите дни и видове почиствания няма състояние.
+ */
+export function turnoverState(job: { kind: JobKind; date: string; left: boolean }, today: string): 'free' | 'waiting' | null {
+  if (job.kind !== 'turnover' || job.date !== today) return null
+  return job.left ? 'free' : 'waiting'
+}
