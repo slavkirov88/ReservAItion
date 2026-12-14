@@ -17,7 +17,7 @@ const groups: { title: string; items: Item[] }[] = [
       { href: '/properties/esti', label: 'ЕСТИ' },
     ],
   },
-  { title: 'Контакти', items: [{ href: '/properties/guests', label: 'Гости' }] },
+  { title: 'Контакти', items: [{ href: '/properties/guests', label: 'Гости' }, { href: '/properties/owners', label: 'Собственици' }] },
   { title: 'Финанси', items: [{ href: '/properties/report', label: 'Отчет' }, { href: '/properties/expenses', label: 'Разходи' }] },
   { title: 'Настройки', items: [{ href: '/properties/setup', label: 'Имоти и линкове' }, { href: '/properties/nearby', label: 'Наоколо' }] },
 ]
