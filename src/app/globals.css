@@ -127,6 +127,14 @@
   body {
     @apply font-sans;
   }
+  /* Родните падащи списъци (select) в тъмна тема: иначе опциите са светъл текст на бял фон. */
+  select {
+    color-scheme: light dark;
+  }
+  select option {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
 }
 /* Отчет на собственика при печат / PDF: бял лист, черен текст, без бутони. */
 @media print {
