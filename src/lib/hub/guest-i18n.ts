@@ -26,6 +26,7 @@ const T = {
     midOn: (d: string) => `Почистване на ${d}`, midSkipped: (d: string) => `Отказано (${d})`, midMoved: (to: string, from: string) => `Почистване на ${to} (вместо ${from})`,
     midSkip: 'Откажи', midMove: 'Друга дата', midReset: 'Върни', midSave: 'Запази', midCancel: 'Затвори', midPick: 'Изберете дата',
     midError: 'Не се получи. Опитайте пак или се свържете с нас.', midTooLate: 'Твърде късно е за промяна. Моля, свържете се с нас.',
+    moreInfo: 'Още информация',
     leftTitle: 'Днес е денят на напускане', leftHint: 'Когато излезете и затворите вратата, натиснете бутона. Така знаем, че стаята е свободна.', leftButton: 'Напуснахме стаята', leftDone: 'Благодарим! Приятно пътуване.',
   },
   en: {
@@ -53,6 +54,7 @@ const T = {
     midOn: (d: string) => `Cleaning on ${d}`, midSkipped: (d: string) => `Declined (${d})`, midMoved: (to: string, from: string) => `Cleaning on ${to} (instead of ${from})`,
     midSkip: 'Decline', midMove: 'Other date', midReset: 'Undo', midSave: 'Save', midCancel: 'Close', midPick: 'Choose a date',
     midError: 'Something went wrong. Please try again or contact us.', midTooLate: 'It is too late to change this. Please contact us.',
+    moreInfo: 'More information',
     leftTitle: 'Today is your check-out day', leftHint: 'When you have left and closed the door, press the button. This tells us the room is free.', leftButton: 'We have left the room', leftDone: 'Thank you! Have a safe trip.',
   },
 } as const

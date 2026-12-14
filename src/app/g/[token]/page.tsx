@@ -157,6 +157,11 @@ export default async function GuestPage({ params, searchParams }: {
     ? new Date(view.holdUntil).toLocaleString(lang === 'bg' ? 'bg-BG' : 'en-GB', { timeZone: 'Europe/Sofia', dateStyle: 'medium', timeStyle: 'short' })
     : null
 
+  // Междинните, които още могат да се променят (от утре нататък).
+  const today = todayInSofia()
+  const midItems = view.confirmed ? midstayItems(stay.checkIn, stay.checkOut, stay.midstayOverrides).filter(i => (i.date ?? i.planned) > today) : []
+  const hasMore = midItems.length > 0 || hasApartment || placeGroups.length > 0 || !!view.info?.rules || !!view.info?.checkOutInfo || (view.info?.faq.length ?? 0) > 0
+
   return shell(
     <>
       <header className="space-y-1 pb-2">
@@ -165,40 +170,7 @@ export default async function GuestPage({ params, searchParams }: {
         {view.place && <p className="text-zinc-400">{view.place}</p>}
       </header>
 
-      {(() => {
-        const links = [
-          { id: 'arrival', label: t.arrival, on: !!view.info },
-          { id: 'access', label: t.access, on: view.access != null },
-          { id: 'apartment', label: t.apartment, on: hasApartment },
-          { id: 'nearby', label: t.nearby, on: placeGroups.length > 0 },
-          { id: 'rules', label: t.rules, on: !!view.info?.rules },
-          { id: 'questions', label: t.questions, on: (view.info?.faq.length ?? 0) > 0 },
-        ].filter(l => l.on)
-        return links.length > 1 && (
-          <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-            {links.map(l => <a key={l.id} href={`#${l.id}`} className="whitespace-nowrap rounded-full border border-white/15 px-3 py-1.5 text-sm text-zinc-200">{l.label}</a>)}
-          </nav>
-        )
-      })()}
-
-      {view.confirmed && todayInSofia() === stay.checkOut && <LeftButton token={token} lang={lang} done={!!stay.leftAt} />}
-
-      <Section title={t.stay}>
-        <Row label={t.checkIn} value={dmy(view.checkIn)} />
-        <Row label={t.checkOut} value={`${dmy(view.checkOut)} (${nightsText})`} />
-      </Section>
-
-      {view.confirmed && (() => {
-        const today = todayInSofia()
-        // Показваме само междинните, които още могат да се променят (от утре нататък).
-        const items = midstayItems(stay.checkIn, stay.checkOut, stay.midstayOverrides).filter(i => (i.date ?? i.planned) > today)
-        return items.length > 0 && (
-          <Section title={t.midTitle}>
-            <Text>{t.midIntro}</Text>
-            <MidstayPicker token={token} lang={lang} items={items} minDate={addDays(today, 1) > addDays(stay.checkIn, 1) ? addDays(today, 1) : addDays(stay.checkIn, 1)} maxDate={addDays(stay.checkOut, -1)} />
-          </Section>
-        )
-      })()}
+      {view.confirmed && today === stay.checkOut && <LeftButton token={token} lang={lang} done={!!stay.leftAt} />}
 
       {!view.confirmed && (
         <Section title={t.holdTitle}>
@@ -215,6 +187,18 @@ export default async function GuestPage({ params, searchParams }: {
         </Section>
       )}
 
+      {view.registration && (
+        <Section title={t.regTitle}>
+          <GuestRegistration token={token} lang={lang} initial={persons} expected={stay.expected} locked={estiLocked}
+            cleared={view.registration.cleared} countries={countryOptions(lang)} months={monthNames(lang)} />
+        </Section>
+      )}
+
+      <Section title={t.stay}>
+        <Row label={t.checkIn} value={dmy(view.checkIn)} />
+        <Row label={t.checkOut} value={`${dmy(view.checkOut)} (${nightsText})`} />
+      </Section>
+
       {view.info && (view.info.checkInTime || view.info.checkOutTime || view.info.address || view.info.mapUrl || mediaIn('arrival').length > 0) && (
         <Section title={t.arrival} id="arrival">
           {view.info.checkInTime && <Row label={t.checkInTime} value={view.info.checkInTime} />}
@@ -224,13 +208,6 @@ export default async function GuestPage({ params, searchParams }: {
             <a href={view.info.mapUrl} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full bg-amber-200 px-4 py-2 text-sm font-medium text-zinc-900">{t.openMap}</a>
           )}
           <MediaList items={mediaIn('arrival')} lang={lang} openLabel={t.openFull} />
-        </Section>
-      )}
-
-      {view.registration && (
-        <Section title={t.regTitle}>
-          <GuestRegistration token={token} lang={lang} initial={persons} expected={stay.expected} locked={estiLocked}
-            cleared={view.registration.cleared} countries={countryOptions(lang)} months={monthNames(lang)} />
         </Section>
       )}
 
@@ -249,6 +226,27 @@ export default async function GuestPage({ params, searchParams }: {
           )}
           {view.access.parking && <div><p className="text-zinc-400">{t.parking}</p><Text>{view.access.parking}</Text></div>}
           <MediaList items={mediaIn('parking')} lang={lang} openLabel={t.openFull} />
+        </Section>
+      )}
+
+      {view.phone && (
+        <Section title={t.contact}>
+          <div className="flex flex-wrap gap-2">
+            <a href={`tel:${viberNumber}`} className="rounded-full bg-amber-200 px-4 py-2 text-sm font-medium text-zinc-900">{t.call} {view.phone}</a>
+            {viberNumber.startsWith('+') && (
+              <a href={`viber://chat?number=${encodeURIComponent(viberNumber)}`} className="rounded-full border border-white/20 px-4 py-2 text-sm">{t.viber}</a>
+            )}
+          </div>
+        </Section>
+      )}
+      {hasMore && (
+        <details className="rounded-2xl border border-white/10">
+          <summary className="cursor-pointer list-none rounded-2xl p-5 text-center text-base font-semibold text-amber-200">{t.moreInfo}</summary>
+          <div className="space-y-4 px-3 pb-3">
+      {midItems.length > 0 && (
+        <Section title={t.midTitle}>
+          <Text>{t.midIntro}</Text>
+          <MidstayPicker token={token} lang={lang} items={midItems} minDate={addDays(today, 1) > addDays(stay.checkIn, 1) ? addDays(today, 1) : addDays(stay.checkIn, 1)} maxDate={addDays(stay.checkOut, -1)} />
         </Section>
       )}
 
@@ -317,15 +315,8 @@ export default async function GuestPage({ params, searchParams }: {
         </Section>
       )}
 
-      {view.phone && (
-        <Section title={t.contact}>
-          <div className="flex flex-wrap gap-2">
-            <a href={`tel:${viberNumber}`} className="rounded-full bg-amber-200 px-4 py-2 text-sm font-medium text-zinc-900">{t.call} {view.phone}</a>
-            {viberNumber.startsWith('+') && (
-              <a href={`viber://chat?number=${encodeURIComponent(viberNumber)}`} className="rounded-full border border-white/20 px-4 py-2 text-sm">{t.viber}</a>
-            )}
           </div>
-        </Section>
+        </details>
       )}
     </>,
   )
