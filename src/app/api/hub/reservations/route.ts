@@ -8,6 +8,7 @@ import { loadOccupancy } from '@/lib/hub/occupancy-store'
 import { parseReservationBody } from '@/lib/hub/reservation-body'
 import { reservationUrl } from '@/lib/app-url'
 import { sendTelegram } from '@/lib/lead-notify'
+import { linkGuest } from '@/lib/crm/guest-link'
 
 export async function POST(request: Request) {
   const ctx = await requireTenant()
@@ -38,9 +39,11 @@ export async function POST(request: Request) {
   const isHold = b.mode === 'hold'
   // hold изисква hold_expires_at (constraint reservations_hold_needs_expiry); confirmed - null.
   const expires = isHold ? holdExpiresAt(new Date()) : null
+  const guestId = await linkGuest(ctx.db, ctx.tenantId, { name: b.guestName, phone: b.guestPhone })
   const { data: res, error } = await ctx.db.from('reservations').insert({
     tenant_id: ctx.tenantId, property_id: property.id,
     guest_name: b.guestName, guest_phone: b.guestPhone,
+    ...(guestId ? { guest_id: guestId } : {}),
     check_in_date: b.checkIn, check_out_date: b.checkOut,
     status: isHold ? 'hold' : 'confirmed', channel: 'manual',
     adults: b.adults, children: b.children, guests_count: b.adults + b.children,
