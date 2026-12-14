@@ -6,6 +6,8 @@ const textOrNull = (max: number) =>
 
 const schema = z.object({
   ownerName: textOrNull(200),
+  /** Собственикът от CRM-а (таблица owners). */
+  ownerId: z.string().uuid().nullable().optional(),
   nightlyRate: moneyNullable,
   weekendRate: moneyNullable,
   cleaningFee: moneyNullable,
@@ -49,6 +51,7 @@ export function parsePropertyCardBody(body: unknown): { ok: true; value: Propert
 
 const COLUMNS: Record<keyof PropertyCardPatch, string> = {
   ownerName: 'owner_name',
+  ownerId: 'owner_id',
   nightlyRate: 'nightly_rate',
   weekendRate: 'weekend_rate',
   cleaningFee: 'cleaning_fee',
@@ -77,7 +80,7 @@ export function toDbColumns(patch: PropertyCardPatch): Record<string, unknown> {
   return out
 }
 
-export const PROPERTY_CARD_SELECT = 'owner_name, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, booking_commission_pct, property_notes, city, building, capacity_guests, pets_allowed, pet_fee, pet_fee_mode, esti_enabled, esti_floor, esti_room, esti_uin, deposit_account'
+export const PROPERTY_CARD_SELECT = 'owner_name, owner_id, nightly_rate, weekend_rate, cleaning_fee, min_stay, management_fee_pct, booking_commission_pct, property_notes, city, building, capacity_guests, pets_allowed, pet_fee, pet_fee_mode, esti_enabled, esti_floor, esti_room, esti_uin, deposit_account'
 
 const numOrNull = (v: unknown): number | null => (v == null ? null : Number(v))
 
@@ -85,6 +88,7 @@ const numOrNull = (v: unknown): number | null => (v == null ? null : Number(v))
 export function cardFromRow(r: Record<string, unknown>) {
   return {
     ownerName: r.owner_name == null ? null : String(r.owner_name),
+    ownerId: r.owner_id == null ? null : String(r.owner_id),
     nightlyRate: numOrNull(r.nightly_rate),
     weekendRate: numOrNull(r.weekend_rate),
     cleaningFee: numOrNull(r.cleaning_fee),

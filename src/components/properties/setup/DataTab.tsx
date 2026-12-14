@@ -9,18 +9,21 @@ import { Textarea } from '@/components/ui/textarea'
 import { parseNumField } from '@/lib/hub/setup-view'
 import { Field, FieldGroup, SaveBar, UnitInput, useDraft } from './fields'
 import { sendJson, type Prop } from './shared'
+import { OwnerPicker, type PickedOwner } from './OwnerPicker'
 
 const s = (v: number | string | null | undefined) => (v == null ? '' : String(v))
 const ACCOUNTS = [{ value: 'main', label: 'Основна сметка' }, { value: 'alt', label: 'Втора сметка' }]
 
 export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
   const { draft, set, dirty } = useDraft({
-    ownerName: s(p.ownerName), city: s(p.city), building: s(p.building), capacityGuests: s(p.capacityGuests),
+    city: s(p.city), building: s(p.building), capacityGuests: s(p.capacityGuests),
     minStay: s(p.minStay), managementFeePct: s(p.managementFeePct), bookingCommissionPct: s(p.bookingCommissionPct), propertyNotes: s(p.propertyNotes),
     estiEnabled: p.estiEnabled, estiFloor: s(p.estiFloor), estiRoom: s(p.estiRoom), estiUin: s(p.estiUin),
     depositAccount: p.depositAccount ?? 'main',
   })
   const [saving, setSaving] = useState(false)
+  const [owner, setOwner] = useState<PickedOwner | null>(p.owner ?? null)
+  const ownerDirty = (owner?.id ?? null) !== (p.ownerId ?? null)
   const [cities, setCities] = useState<string[]>([])
   useEffect(() => {
     fetch('/api/hub/places').then(r => (r.ok ? r.json() : { cities: [] })).then((d: { cities: { label: string }[] }) => setCities(d.cities.map(c => c.label))).catch(() => {})
@@ -29,7 +32,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
   async function save() {
     setSaving(true)
     const err = await sendJson(`/api/hub/properties/${p.id}`, 'PATCH', {
-      ownerName: draft.ownerName, city: draft.city, building: draft.building,
+      ownerId: owner?.id ?? null, city: draft.city, building: draft.building,
       capacityGuests: parseNumField(draft.capacityGuests), minStay: parseNumField(draft.minStay),
       managementFeePct: parseNumField(draft.managementFeePct), bookingCommissionPct: parseNumField(draft.bookingCommissionPct), propertyNotes: draft.propertyNotes,
       estiEnabled: draft.estiEnabled, estiFloor: draft.estiFloor, estiRoom: draft.estiRoom, estiUin: draft.estiUin,
@@ -44,7 +47,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
   return (
     <div className="space-y-4">
       <FieldGroup title="Собственик и управление">
-        <Field id="ownerName" label="Собственик" wide><Input id="ownerName" maxLength={200} value={draft.ownerName} onChange={e => set({ ownerName: e.target.value })} /></Field>
+        <Field id="owner" label="Собственик" hint="От CRM-а или нов. Който е избран, става Подписал." wide><OwnerPicker picked={owner} onChange={setOwner} /></Field>
         <Field id="managementFeePct" label="Процент на управителя" hint="Върху чистия приход.">
           <UnitInput id="managementFeePct" unit="%" type="number" min={0} max={100} step="0.01" value={draft.managementFeePct} onChange={v => set({ managementFeePct: v })} />
         </Field>
@@ -87,7 +90,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
           <Textarea id="propertyNotes" maxLength={5000} rows={5} value={draft.propertyNotes} onChange={e => set({ propertyNotes: e.target.value })} />
         </Field>
       </FieldGroup>
-      <SaveBar dirty={dirty} saving={saving} onSave={save} label="Запази данните" />
+      <SaveBar dirty={dirty || ownerDirty} saving={saving} onSave={save} label="Запази данните" />
     </div>
   )
 }

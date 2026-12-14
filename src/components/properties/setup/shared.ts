@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 export type ChannelLink = { channel: 'booking' | 'airbnb'; url: string; last_ok_at: string | null; fail_count: number; last_error: string | null }
 export type Prop = {
   id: string; name: string; group_label: string | null; ical_key: string; channel_links: ChannelLink[]
-  ownerName: string | null; nightlyRate: number | null; weekendRate: number | null; cleaningFee: number | null
+  ownerName: string | null; ownerId: string | null; owner?: { id: string; name: string; phone: string; stage: string } | null; nightlyRate: number | null; weekendRate: number | null; cleaningFee: number | null
   minStay: number | null; managementFeePct: number | null; bookingCommissionPct: number | null; propertyNotes: string | null
   city: string | null; building: string | null; capacityGuests: number | null
   petsAllowed: boolean; petFee: number | null; petFeeMode: 'stay' | 'night'

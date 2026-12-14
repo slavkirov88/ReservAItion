@@ -69,7 +69,7 @@ describe('toDbColumns / cardFromRow', () => {
   })
   it('превръща числа от низове и пази null', () => {
     expect(cardFromRow({ owner_name: null, nightly_rate: '80.00', weekend_rate: null, cleaning_fee: '30', min_stay: 2, management_fee_pct: '20.50', booking_commission_pct: '15', property_notes: 'wifi' }))
-      .toEqual({ ownerName: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, bookingCommissionPct: 15, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null, petsAllowed: false, petFee: null, petFeeMode: 'stay', estiEnabled: false, estiFloor: null, estiRoom: null, estiUin: null, depositAccount: 'main' })
+      .toEqual({ ownerName: null, ownerId: null, nightlyRate: 80, weekendRate: null, cleaningFee: 30, minStay: 2, managementFeePct: 20.5, bookingCommissionPct: 15, propertyNotes: 'wifi', city: null, building: null, capacityGuests: null, petsAllowed: false, petFee: null, petFeeMode: 'stay', estiEnabled: false, estiFloor: null, estiRoom: null, estiUin: null, depositAccount: 'main' })
   })
 })
 
@@ -78,5 +78,18 @@ describe('ЕСТИ полета на имота', () => {
     expect(parsePropertyCardBody({ estiEnabled: true, estiRoom: ' 5 ', estiFloor: '' })).toEqual({ ok: true, value: { estiEnabled: true, estiRoom: '5', estiFloor: null } })
     expect(toDbColumns({ estiEnabled: true, estiRoom: '5' })).toEqual({ esti_enabled: true, esti_room: '5' })
     expect(parsePropertyCardBody({ estiRoom: '12345678901' }).ok).toBe(false)
+  })
+})
+
+describe('ownerId', () => {
+  it('accepts a uuid or null and maps to owner_id', () => {
+    const id = '123e4567-e89b-42d3-a456-426614174000'
+    const ok = parsePropertyCardBody({ ownerId: id })
+    expect(ok.ok).toBe(true)
+    if (ok.ok) expect(toDbColumns(ok.value)).toEqual({ owner_id: id })
+    const cleared = parsePropertyCardBody({ ownerId: null })
+    expect(cleared.ok).toBe(true)
+    if (cleared.ok) expect(toDbColumns(cleared.value)).toEqual({ owner_id: null })
+    expect(parsePropertyCardBody({ ownerId: 'nope' }).ok).toBe(false)
   })
 })

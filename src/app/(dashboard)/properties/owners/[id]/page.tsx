@@ -97,7 +97,7 @@ export default function OwnerPage({ params }: { params: Promise<{ id: string }> 
             <h2 className="font-medium">Имоти при нас</h2>
             {data.properties.length === 0 && <p className="text-sm text-muted-foreground">Още няма свързани имоти.</p>}
             <ul className="divide-y text-sm">
-              {data.properties.map(p => <li key={p.id} className="py-2">{p.name}</li>)}
+              {data.properties.map(p => <li key={p.id} className="py-2"><Link href={`/properties/setup/${p.id}`} className="hover:underline">{p.name}</Link></li>)}
             </ul>
           </section>
 
