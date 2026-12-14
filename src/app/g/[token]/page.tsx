@@ -13,6 +13,7 @@ import { ESTI_GUEST_COLUMNS, countryOptions, monthNames, personFromRow } from '@
 import { estiCleared } from '@/lib/hub/esti-status'
 import { GuestRegistration } from '@/components/guest/GuestRegistration'
 import { MidstayPicker } from '@/components/guest/MidstayPicker'
+import { LeftButton } from '@/components/guest/LeftButton'
 import { midstayItems } from '@/lib/hub/midstay'
 import { captionFor, visibleSections, type MediaItem, type MediaSection } from '@/lib/hub/guest-media'
 import { MEDIA_COLUMNS, signMedia } from '@/lib/hub/guest-media-store'
@@ -179,6 +180,8 @@ export default async function GuestPage({ params, searchParams }: {
           </nav>
         )
       })()}
+
+      {view.confirmed && todayInSofia() === stay.checkOut && <LeftButton token={token} lang={lang} done={!!stay.leftAt} />}
 
       <Section title={t.stay}>
         <Row label={t.checkIn} value={dmy(view.checkIn)} />

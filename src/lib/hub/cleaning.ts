@@ -12,6 +12,8 @@ export interface StayInput {
   prep: GuestPrep
   /** отказани или преместени междинни почиствания (по планирана дата) */
   midstayOverrides?: MidstayOverrides
+  /** гостът е натиснал "Напуснахме стаята" */
+  leftAt?: string | null
 }
 export interface ManualTaskInput {
   id: string
@@ -33,6 +35,8 @@ export interface CleaningJob {
   prepFor: 'arrival' | 'inhouse' | null
   prepDate: string | null
   stayId: string | null
+  /** само за смяна: гостите казаха, че са излезли */
+  left: boolean
 }
 
 export function buildCleaningSchedule(
@@ -51,7 +55,7 @@ export function buildCleaningSchedule(
       jobs.push({
         date: s.end, propertyId: s.propertyId, kind: 'turnover', time: null, note: '',
         sameDayArrival: next?.start === s.end,
-        prep: next?.prep ?? null, prepFor: next ? 'arrival' : null, prepDate: next?.start ?? null, stayId: s.id,
+        prep: next?.prep ?? null, prepFor: next ? 'arrival' : null, prepDate: next?.start ?? null, stayId: s.id, left: !!s.leftAt,
       })
     }
     // Междинно: ден 1 = пристигане, първо на ден 4, после през 4 дни, само за престой над 4 нощи;
@@ -60,7 +64,7 @@ export function buildCleaningSchedule(
       if (!inRange(d)) continue
       jobs.push({
         date: d, propertyId: s.propertyId, kind: 'midstay', time: null, note: 'междинно почистване',
-        sameDayArrival: false, prep: s.prep, prepFor: 'inhouse', prepDate: null, stayId: s.id,
+        sameDayArrival: false, prep: s.prep, prepFor: 'inhouse', prepDate: null, stayId: s.id, left: false,
       })
     }
   }
@@ -69,7 +73,7 @@ export function buildCleaningSchedule(
     if (!inRange(t.date)) continue
     jobs.push({
       date: t.date, propertyId: t.propertyId, kind: 'extra', time: t.time, note: t.note,
-      sameDayArrival: false, prep: null, prepFor: null, prepDate: null, stayId: null,
+      sameDayArrival: false, prep: null, prepFor: null, prepDate: null, stayId: null, left: false,
     })
   }
 

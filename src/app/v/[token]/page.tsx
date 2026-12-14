@@ -9,7 +9,8 @@ import { loadSeasons } from '@/lib/hub/season-store'
 import { formatEur } from '@/lib/hub/status'
 import { PrintButton } from '@/components/owner/PrintButton'
 import { buildStatement, fmtDay, ownerPeriods, periodText, pickPeriod, type Statement } from '@/lib/hub/owner-view'
-import { isValidToken, jobBadge, jobInstructions, ownerRows, parseWeek, prepText } from '@/lib/hub/cleaner-view'
+import { isValidToken, jobBadge, jobInstructions, ownerRows, parseWeek, prepText, turnoverState } from '@/lib/hub/cleaner-view'
+import type { CleaningJob } from '@/lib/hub/cleaning'
 
 // Публична страница: токенът в адреса е единственото удостоверяване.
 // Не показваме имена, телефони, имейли и етикети на резервации.
@@ -43,47 +44,48 @@ export default async function SharedPage({ params, searchParams }: {
   const ids = [...names.keys()]
 
   if (link.kind === 'cleaner') {
-    const from = mondayOf(parseWeek(week) ?? todayInSofia())
+    const today = todayInSofia()
+    // Горе: днес и утре. Цялата седмица е отдолу, свита.
+    const from = mondayOf(parseWeek(week) ?? today)
     const to = addDays(from, 7)
-    const { stays, manual } = ids.length ? await loadCleaningInputs(db, ids, from, to) : { stays: [], manual: [] }
-    const jobs = buildCleaningSchedule(stays, manual, from, to)
+    const lo = from < today ? from : today
+    const hi = addDays(to, 0) > addDays(today, 2) ? to : addDays(today, 2)
+    const { stays, manual } = ids.length ? await loadCleaningInputs(db, ids, lo, hi) : { stays: [], manual: [] }
+    const jobs = buildCleaningSchedule(stays, manual, lo, hi)
     const days = Array.from({ length: 7 }, (_, i) => addDays(from, i))
+    const focus = [{ d: today, title: 'Днес' }, { d: addDays(today, 1), title: 'Утре' }]
     return (
-      <main className="mx-auto max-w-xl p-4 space-y-4">
+      <main className="mx-auto max-w-xl space-y-5 p-4">
         <h1 className="text-xl font-bold">{link.label || 'График за почистване'}</h1>
-        <p className="text-sm text-gray-500">Седмица от {from} до {addDays(to, -1)}</p>
-        <nav className="flex gap-3 text-sm">
-          <a className="underline" href={`?week=${addDays(from, -7)}`}>← предишна</a>
-          <a className="underline" href={`?week=${addDays(from, 7)}`}>следваща →</a>
-        </nav>
-        {days.map(d => {
+        {focus.map(({ d, title }) => {
           const list = jobs.filter(j => j.date === d)
-          const dow = DOW[new Date(`${d}T00:00:00Z`).getUTCDay()]
           return (
-            <section key={d} className="rounded-lg border p-3">
-              <h2 className="font-semibold capitalize">{dow} <span className="font-normal text-gray-500">{d}</span></h2>
-              {list.length === 0 && <p className="text-sm text-gray-400">Няма почистване</p>}
-              {list.map((j, i) => (
-                <div key={i} className="mt-2 border-t pt-2 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`rounded-md px-2.5 py-1 text-sm font-bold tracking-wide ${BADGE_CLASS[jobBadge(j.kind).tone]}`}>{jobBadge(j.kind).label}</span>
-                    <span className="font-medium">{names.get(j.propertyId)}{j.time ? ` · ${j.time}` : ''}</span>
-                  </div>
-                  {j.sameDayArrival && <div className="font-semibold text-red-600">Пристигат СЪЩИЯ ДЕН</div>}
-                  {j.note && j.kind !== 'midstay' && <div>{j.note}</div>}
-                  {jobInstructions(j.kind).length > 0 && (
-                    <ul className="mt-1 space-y-0.5 text-gray-700">
-                      {jobInstructions(j.kind).map((line, k) => <li key={k}>{line}</li>)}
-                    </ul>
-                  )}
-                  {j.prep && (
-                    <div>{j.prepFor === 'arrival' ? `Следващи гости${j.prepDate && !j.sameDayArrival ? ` (${j.prepDate})` : ''}: ` : 'Гости в имота: '}{prepText(j.prep)}</div>
-                  )}
-                </div>
-              ))}
+            <section key={d} className="space-y-3">
+              <h2 className="text-lg font-bold">{title} <span className="text-sm font-normal text-gray-500">{fmtDay(d)}</span></h2>
+              {list.length === 0 && <p className="rounded-xl border p-4 text-gray-500">Няма почистване.</p>}
+              {list.map((j, i) => <JobCard key={i} job={j} name={names.get(j.propertyId) ?? ''} today={today} big />)}
             </section>
           )
         })}
+        <details className="rounded-xl border p-3" open={!!week}>
+          <summary className="cursor-pointer font-semibold">Цялата седмица</summary>
+          <p className="mt-2 text-sm text-gray-500">Седмица от {from} до {addDays(to, -1)}</p>
+          <nav className="mt-1 flex gap-3 text-sm">
+            <a className="underline" href={`?week=${addDays(from, -7)}`}>← предишна</a>
+            <a className="underline" href={`?week=${addDays(from, 7)}`}>следваща →</a>
+          </nav>
+          {days.map(d => {
+            const list = jobs.filter(j => j.date === d)
+            const dow = DOW[new Date(`${d}T00:00:00Z`).getUTCDay()]
+            return (
+              <section key={d} className="mt-3 rounded-lg border p-3">
+                <h3 className="font-semibold capitalize">{dow} <span className="font-normal text-gray-500">{d}</span></h3>
+                {list.length === 0 && <p className="text-sm text-gray-400">Няма почистване</p>}
+                {list.map((j, i) => <JobCard key={i} job={j} name={names.get(j.propertyId) ?? ''} today={today} />)}
+              </section>
+            )
+          })}
+        </details>
       </main>
     )
   }
@@ -144,6 +146,31 @@ export default async function SharedPage({ params, searchParams }: {
         ))}
       </section>
     </main>
+  )
+}
+
+function JobCard({ job: j, name, today, big }: { job: CleaningJob; name: string; today: string; big?: boolean }) {
+  const state = turnoverState(j, today)
+  const box = state === 'free' ? 'border-green-600 bg-green-50' : state === 'waiting' ? 'border-amber-400 bg-amber-50' : 'border-gray-200'
+  return (
+    <div className={big ? `space-y-2 rounded-2xl border-2 p-4 ${box}` : 'mt-2 space-y-1 border-t pt-2 text-sm'}>
+      {state === 'free' && <div className="rounded-xl bg-green-600 px-3 py-3 text-center text-lg font-bold text-white">СВОБОДНО · можеш да влизаш</div>}
+      {state === 'waiting' && <div className="rounded-xl bg-amber-400 px-3 py-2 text-center font-bold text-black">Гостите още не са излезли</div>}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`rounded-md px-2.5 py-1 text-sm font-bold tracking-wide ${BADGE_CLASS[jobBadge(j.kind).tone]}`}>{jobBadge(j.kind).label}</span>
+        <span className={big ? 'text-lg font-semibold' : 'font-medium'}>{name}{j.time ? ` · ${j.time}` : ''}</span>
+      </div>
+      {j.sameDayArrival && <div className="font-semibold text-red-600">Пристигат СЪЩИЯ ДЕН</div>}
+      {j.note && j.kind !== 'midstay' && <div>{j.note}</div>}
+      {jobInstructions(j.kind).length > 0 && (
+        <ul className="space-y-0.5 text-gray-700">
+          {jobInstructions(j.kind).map((line, k) => <li key={k}>{line}</li>)}
+        </ul>
+      )}
+      {j.prep && (
+        <div>{j.prepFor === 'arrival' ? `Следващи гости${j.prepDate && !j.sameDayArrival ? ` (${j.prepDate})` : ''}: ` : 'Гости в имота: '}{prepText(j.prep)}</div>
+      )}
+    </div>
   )
 }
 
