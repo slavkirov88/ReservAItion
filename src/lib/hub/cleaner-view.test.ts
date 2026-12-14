@@ -1,4 +1,4 @@
-import { prepText, jobTitle, ownerRows, isValidToken, parseWeek } from './cleaner-view'
+import { prepText, jobTitle, jobBadge, jobInstructions, ownerRows, isValidToken, parseWeek } from './cleaner-view'
 import type { GuestPrep, OccupancyItem } from './types'
 
 const base: GuestPrep = { adults: 2, children: 0, cot: false, extraTowels: 0, extraSheets: 0, note: '', known: true }
@@ -24,6 +24,22 @@ describe('jobTitle', () => {
     expect(jobTitle('turnover')).toBe('Смяна')
     expect(jobTitle('midstay')).toBe('Междинно почистване')
     expect(jobTitle('extra')).toBe('Допълнително почистване')
+  })
+})
+
+describe('jobBadge и jobInstructions', () => {
+  it('смяната е червена, междинното синьо, различават се по текст', () => {
+    expect(jobBadge('turnover')).toEqual({ label: 'СМЯНА НА ГОСТИ', tone: 'red' })
+    expect(jobBadge('midstay')).toEqual({ label: 'МЕЖДИННО', tone: 'blue' })
+    expect(jobBadge('extra').label).toBe('ДОПЪЛНИТЕЛНО')
+  })
+  it('междинното има 4-те неща, снимка преди и след, и белина само в краен случай', () => {
+    const t = jobInstructions('midstay').join(' ')
+    for (const w of ['чаршафите и хавлиите', 'боклука', 'Прахосмукачка', 'Пране', 'белина', 'в краен случай', 'снимка преди и след']) expect(t).toContain(w)
+  })
+  it('смяната е пълно почистване, допълнителното няма стандартен текст', () => {
+    expect(jobInstructions('turnover').join(' ')).toContain('Пълно почистване')
+    expect(jobInstructions('extra')).toEqual([])
   })
 })
 

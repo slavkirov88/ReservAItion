@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isGuestToken } from './guest-token'
+import { parseOverrides, type MidstayOverrides } from './midstay'
 
 /** Престой зад линк за госта: директна резервация или резервация от Booking/Airbnb. */
 export interface GuestStay {
@@ -18,6 +19,8 @@ export interface GuestStay {
   expected: number | null
   estiSubmittedAt: string | null
   estiUnlockedAt: string | null
+  /** отказани или преместени междинни почиствания */
+  midstayOverrides: MidstayOverrides
 }
 
 const day = (v: unknown) => String(v).slice(0, 10)
@@ -29,7 +32,7 @@ const positive = (n: number | null) => (n != null && Number.isFinite(n) && n > 0
 export async function loadGuestStay(db: SupabaseClient, token: string): Promise<GuestStay | null> {
   if (!isGuestToken(token)) return null
   const { data: r } = await db.from('reservations')
-    .select('id, status, check_in_date, check_out_date, guest_name, total_amount, paid_amount, hold_expires_at, property_id, tenant_id, guests_count, adults, children, esti_submitted_at, esti_unlocked_at')
+    .select('id, status, check_in_date, check_out_date, guest_name, total_amount, paid_amount, hold_expires_at, property_id, tenant_id, guests_count, adults, children, esti_submitted_at, esti_unlocked_at, midstay_overrides')
     .eq('guest_token', token).maybeSingle()
   if (r) {
     if (!r.property_id) return null
@@ -42,10 +45,11 @@ export async function loadGuestStay(db: SupabaseClient, token: string): Promise<
       holdExpiresAt: strOrNull(r.hold_expires_at),
       expected: positive(numOrNull(r.guests_count)) ?? positive(split),
       estiSubmittedAt: strOrNull(r.esti_submitted_at), estiUnlockedAt: strOrNull(r.esti_unlocked_at),
+      midstayOverrides: parseOverrides(r.midstay_overrides),
     }
   }
   const { data: b } = await db.from('external_blocks')
-    .select('id, start_date, end_date, removed_at, guest_info, property_id, tenant_id, esti_submitted_at, esti_unlocked_at')
+    .select('id, start_date, end_date, removed_at, guest_info, property_id, tenant_id, esti_submitted_at, esti_unlocked_at, midstay_overrides')
     .eq('guest_token', token).maybeSingle()
   if (!b) return null
   const info = (b.guest_info ?? {}) as Record<string, unknown>
@@ -60,6 +64,7 @@ export async function loadGuestStay(db: SupabaseClient, token: string): Promise<
     total: null, paid: null, holdExpiresAt: null,
     expected: adults == null ? null : positive(adults + Number(numOrNull(info.children) ?? 0)),
     estiSubmittedAt: strOrNull(b.esti_submitted_at), estiUnlockedAt: strOrNull(b.esti_unlocked_at),
+    midstayOverrides: parseOverrides(b.midstay_overrides),
   }
 }
 

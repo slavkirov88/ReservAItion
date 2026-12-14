@@ -13,6 +13,34 @@ export function jobTitle(kind: JobKind): string {
   return TITLES[kind]
 }
 
+/** Голям етикет за чистачката: цветът помага, но текстът се чете и без него. */
+const BADGES: Record<JobKind, { label: string; tone: 'red' | 'blue' | 'gray' }> = {
+  turnover: { label: 'СМЯНА НА ГОСТИ', tone: 'red' },
+  midstay: { label: 'МЕЖДИННО', tone: 'blue' },
+  extra: { label: 'ДОПЪЛНИТЕЛНО', tone: 'gray' },
+}
+export function jobBadge(kind: JobKind): { label: string; tone: 'red' | 'blue' | 'gray' } {
+  return BADGES[kind]
+}
+
+/** Какво се прави, написано от Слав. За допълнителните почиствания инструкцията е в бележката им. */
+const INSTRUCTIONS: Record<JobKind, string[]> = {
+  turnover: ['Гостите са напуснали. Пълно почистване.'],
+  midstay: [
+    'Гостите са в имота. Само тези 4 неща:',
+    '1. Смени чаршафите и хавлиите.',
+    '2. Изхвърли боклука.',
+    '3. Прахосмукачка.',
+    '4. Пране (стирка).',
+    'Ако тоалетната е много мръсна: малко белина или доместос, само в краен случай.',
+    'Прати снимка преди и след.',
+  ],
+  extra: [],
+}
+export function jobInstructions(kind: JobKind): string[] {
+  return INSTRUCTIONS[kind]
+}
+
 export function prepText(p: GuestPrep | null): string {
   if (!p) return ''
   if (!p.known) return 'Брой гости: непознат, питай' + (p.note ? ` · ${p.note}` : '')

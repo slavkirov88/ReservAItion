@@ -61,4 +61,10 @@ describe('buildCleaningSchedule', () => {
       '2026-07-08|p1|extra', '2026-07-08|p1|turnover', '2026-07-08|p2|turnover',
     ])
   })
+  it('отказано междинно го няма, останалите си остават, а преместеното е на новата дата', () => {
+    const o = { '2026-07-04': null, '2026-07-08': '2026-07-07' }
+    const jobs = buildCleaningSchedule([{ ...stay('a', 'p1', '2026-07-01', '2026-07-16'), midstayOverrides: o }], [], '2026-07-01', '2026-07-31')
+    expect(jobs.filter(j => j.kind === 'midstay').map(j => j.date)).toEqual(['2026-07-07', '2026-07-12'])
+    expect(jobs.filter(j => j.kind === 'turnover').map(j => j.date)).toEqual(['2026-07-16'])
+  })
 })

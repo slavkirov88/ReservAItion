@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/properties/ui/StatusBadge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ReservationActions } from '@/components/properties/reservations/ReservationActions'
 import { EstiPanel } from '@/components/properties/reservations/EstiPanel'
+import { MidstayPanel } from '@/components/properties/reservations/MidstayPanel'
 import { errorOf, type ActionContext, type HubProperty } from '@/components/properties/reservations/shared'
 import { dmy } from '@/components/properties/setup/shared'
 import { todayInSofia } from '@/lib/hub/dates'
@@ -91,6 +92,7 @@ export default function ReservationPage({ params }: { params: Promise<{ id: stri
       )}
 
       {row && row.status !== 'cancelled' && <EstiPanel kind="reservation" id={row.id} />}
+      {row && row.status === 'confirmed' && <MidstayPanel id={row.id} />}
     </div>
   )
 }

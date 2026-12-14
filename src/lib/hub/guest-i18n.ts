@@ -22,6 +22,10 @@ const T = {
     latinHint: 'На латиница, както е в документа',
     egn: 'ЕГН', egnHint: 'Датата на раждане и полът се попълват от ЕГН.',
     apartment: 'Апартаментът', openFull: 'Отвори на цял екран', appliances: 'Как се ползват уредите', nearby: 'Наоколо',
+    midTitle: 'Междинно почистване', midIntro: 'По време на дългия ви престой почистваме и сменяме бельото. Ако не ви е удобно, откажете го или изберете друга дата.',
+    midOn: (d: string) => `Почистване на ${d}`, midSkipped: (d: string) => `Отказано (${d})`, midMoved: (to: string, from: string) => `Почистване на ${to} (вместо ${from})`,
+    midSkip: 'Откажи', midMove: 'Друга дата', midReset: 'Върни', midSave: 'Запази', midCancel: 'Затвори', midPick: 'Изберете дата',
+    midError: 'Не се получи. Опитайте пак или се свържете с нас.', midTooLate: 'Твърде късно е за промяна. Моля, свържете се с нас.',
   },
   en: {
     hello: 'Hello', stay: 'Your stay', checkIn: 'Check-in', checkOut: 'Check-out',
@@ -44,6 +48,10 @@ const T = {
     latinHint: 'In Latin letters, as in the document',
     egn: 'Personal number (EGN)', egnHint: 'Date of birth and sex are filled in from the EGN.',
     apartment: 'The apartment', openFull: 'Open full screen', appliances: 'How to use the appliances', nearby: 'Nearby',
+    midTitle: 'Mid-stay cleaning', midIntro: 'During your long stay we clean and change the linen. If it is not convenient, decline it or pick another date.',
+    midOn: (d: string) => `Cleaning on ${d}`, midSkipped: (d: string) => `Declined (${d})`, midMoved: (to: string, from: string) => `Cleaning on ${to} (instead of ${from})`,
+    midSkip: 'Decline', midMove: 'Other date', midReset: 'Undo', midSave: 'Save', midCancel: 'Close', midPick: 'Choose a date',
+    midError: 'Something went wrong. Please try again or contact us.', midTooLate: 'It is too late to change this. Please contact us.',
   },
 } as const
 

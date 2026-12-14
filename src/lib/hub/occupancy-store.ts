@@ -4,6 +4,7 @@ import { buildOccupancy } from './occupancy'
 import type { OccupancyItem } from './types'
 import { prepFromInfo, UNKNOWN_PREP, type GuestPrep } from './types'
 import type { ManualTaskInput, StayInput } from './cleaning'
+import { parseOverrides } from './midstay'
 
 export async function loadOccupancy(db: SupabaseClient, propertyId: string, from = addDays(todayInSofia(), -1)): Promise<OccupancyItem[]> {
   const [res, ext, man] = await Promise.all([
@@ -58,9 +59,9 @@ export async function loadCleaningInputs(db: SupabaseClient, propertyIds: string
   if (propertyIds.length === 0) return { stays: [] as StayInput[], manual: [] as ManualTaskInput[] }
   const lookBack = addDays(from, -400)
   const [res, ext, tasks] = await Promise.all([
-    db.from('reservations').select('id, property_id, guest_name, check_in_date, check_out_date, adults, children, cot, extra_towels, extra_sheets, cleaner_note')
+    db.from('reservations').select('id, property_id, guest_name, check_in_date, check_out_date, adults, children, cot, extra_towels, extra_sheets, cleaner_note, midstay_overrides')
       .in('property_id', propertyIds).eq('status', 'confirmed').gte('check_in_date', lookBack),
-    db.from('external_blocks').select('id, property_id, channel, start_date, end_date, guest_info')
+    db.from('external_blocks').select('id, property_id, channel, start_date, end_date, guest_info, midstay_overrides')
       .in('property_id', propertyIds).is('removed_at', null).gte('end_date', from),
     db.from('cleaning_tasks').select('id, property_id, task_date, task_time, note')
       .in('property_id', propertyIds).gte('task_date', from).lt('task_date', to),
@@ -71,11 +72,11 @@ export async function loadCleaningInputs(db: SupabaseClient, propertyIds: string
     ...(res.data ?? []).map((r): StayInput => ({
       id: r.id, propertyId: r.property_id, start: String(r.check_in_date).slice(0, 10),
       end: r.check_out_date ? String(r.check_out_date).slice(0, 10) : addDays(String(r.check_in_date).slice(0, 10), 1),
-      source: 'direct', label: r.guest_name, prep: prepFromReservation(r),
+      source: 'direct', label: r.guest_name, prep: prepFromReservation(r), midstayOverrides: parseOverrides(r.midstay_overrides),
     })),
     ...(ext.data ?? []).map((e): StayInput => ({
       id: e.id, propertyId: e.property_id, start: e.start_date, end: e.end_date,
-      source: e.channel, label: e.channel, prep: prepFromInfo(e.guest_info),
+      source: e.channel, label: e.channel, prep: prepFromInfo(e.guest_info), midstayOverrides: parseOverrides(e.midstay_overrides),
     })),
   ]
   const manual: ManualTaskInput[] = (tasks.data ?? []).map(t => ({

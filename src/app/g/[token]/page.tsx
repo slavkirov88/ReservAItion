@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { serviceDb } from '@/lib/hub/db'
-import { todayInSofia } from '@/lib/hub/dates'
+import { addDays, todayInSofia } from '@/lib/hub/dates'
 import { formatEur } from '@/lib/hub/status'
 import { contentFromDb } from '@/lib/hub/guest-page-content'
 import { buildGuestView, chooseLang } from '@/lib/hub/guest-page-view'
@@ -12,6 +12,8 @@ import { loadGuestStay, stayColumn } from '@/lib/hub/guest-stay'
 import { ESTI_GUEST_COLUMNS, countryOptions, monthNames, personFromRow } from '@/lib/hub/esti-guest'
 import { estiCleared } from '@/lib/hub/esti-status'
 import { GuestRegistration } from '@/components/guest/GuestRegistration'
+import { MidstayPicker } from '@/components/guest/MidstayPicker'
+import { midstayItems } from '@/lib/hub/midstay'
 import { captionFor, visibleSections, type MediaItem, type MediaSection } from '@/lib/hub/guest-media'
 import { MEDIA_COLUMNS, signMedia } from '@/lib/hub/guest-media-store'
 import { APPLIANCE_COLUMNS, applianceFor, applianceFromRow, type Appliance } from '@/lib/hub/appliances'
@@ -182,6 +184,18 @@ export default async function GuestPage({ params, searchParams }: {
         <Row label={t.checkIn} value={dmy(view.checkIn)} />
         <Row label={t.checkOut} value={`${dmy(view.checkOut)} (${nightsText})`} />
       </Section>
+
+      {view.confirmed && (() => {
+        const today = todayInSofia()
+        // Показваме само междинните, които още могат да се променят (от утре нататък).
+        const items = midstayItems(stay.checkIn, stay.checkOut, stay.midstayOverrides).filter(i => (i.date ?? i.planned) > today)
+        return items.length > 0 && (
+          <Section title={t.midTitle}>
+            <Text>{t.midIntro}</Text>
+            <MidstayPicker token={token} lang={lang} items={items} minDate={addDays(today, 1) > addDays(stay.checkIn, 1) ? addDays(today, 1) : addDays(stay.checkIn, 1)} maxDate={addDays(stay.checkOut, -1)} />
+          </Section>
+        )
+      })()}
 
       {!view.confirmed && (
         <Section title={t.holdTitle}>
