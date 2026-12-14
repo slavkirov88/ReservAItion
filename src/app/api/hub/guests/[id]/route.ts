@@ -25,7 +25,15 @@ async function load(ctx: NonNullable<Awaited<ReturnType<typeof requireTenant>>>,
       channel: String(r.channel ?? ''), property: name ?? 'Имот',
     }
   })
-  return { guest, stays, stats: summarizeStays((rs ?? []) as unknown as StayRow[]) }
+  const { data: qs, error: e3 } = await ctx.db.from('guest_inquiries')
+    .select('id, received_at, place, check_in, check_out, guests_count, message, status')
+    .eq('tenant_id', ctx.tenantId).eq('guest_id', id).order('received_at', { ascending: false }).limit(100)
+  if (e3) return { error: e3.message }
+  const inquiries = (qs ?? []).map(q => ({
+    id: String(q.id), receivedAt: String(q.received_at), place: String(q.place ?? ''), checkIn: q.check_in ? String(q.check_in).slice(0, 10) : null,
+    checkOut: q.check_out ? String(q.check_out).slice(0, 10) : null, guests: q.guests_count == null ? null : Number(q.guests_count), message: String(q.message ?? ''),
+  }))
+  return { guest, stays, inquiries, today: todayInSofia(), stats: summarizeStays((rs ?? []) as unknown as StayRow[]) }
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
