@@ -3,13 +3,16 @@ import { requireTenant } from '@/lib/hub/db'
 import { sanitizeSearch } from '@/lib/hub/reservation-list'
 import { summarizeStays, type StayRow } from '@/lib/crm/guest-stats'
 
-const LIMIT = 500
+const MAX_LIMIT = 500
 
 /** Списък на гостите с търсене по име, телефон или имейл. Сесиен клиент: RLS пази данните на наемателя. */
 export async function GET(request: Request) {
   const ctx = await requireTenant()
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const term = sanitizeSearch(new URL(request.url).searchParams.get('q') ?? '')
+  const sp = new URL(request.url).searchParams
+  const term = sanitizeSearch(sp.get('q') ?? '')
+  const asked = Number(sp.get('limit'))
+  const LIMIT = Number.isInteger(asked) && asked >= 1 && asked <= MAX_LIMIT ? asked : MAX_LIMIT
 
   let q = ctx.db.from('guests').select('id, name, phone, email, stage, source, created_at').eq('tenant_id', ctx.tenantId)
   if (term) {
