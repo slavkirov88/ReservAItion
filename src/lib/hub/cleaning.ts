@@ -1,4 +1,5 @@
 import { addDays } from './dates'
+import { midstayDates, type MidstayOverrides } from './midstay'
 import type { GuestPrep } from './types'
 
 export interface StayInput {
@@ -9,6 +10,8 @@ export interface StayInput {
   source: 'direct' | 'booking' | 'airbnb'
   label: string
   prep: GuestPrep
+  /** отказани или преместени междинни почиствания (по планирана дата) */
+  midstayOverrides?: MidstayOverrides
 }
 export interface ManualTaskInput {
   id: string
@@ -51,8 +54,9 @@ export function buildCleaningSchedule(
         prep: next?.prep ?? null, prepFor: next ? 'arrival' : null, prepDate: next?.start ?? null, stayId: s.id,
       })
     }
-    // Междинно: ден 1 = пристигане, първо на ден 4 (start+3), после през 4 дни, само за престой над 4 нощи
-    for (let d = addDays(s.start, 3); d <= addDays(s.end, -2); d = addDays(d, 4)) {
+    // Междинно: ден 1 = пристигане, първо на ден 4, после през 4 дни, само за престой над 4 нощи;
+    // отказаните се махат, преместените са на новата дата (виж midstay.ts)
+    for (const d of midstayDates(s.start, s.end, s.midstayOverrides ?? {})) {
       if (!inRange(d)) continue
       jobs.push({
         date: d, propertyId: s.propertyId, kind: 'midstay', time: null, note: 'междинно почистване',

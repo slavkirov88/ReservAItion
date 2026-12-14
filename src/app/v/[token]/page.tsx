@@ -9,7 +9,7 @@ import { loadSeasons } from '@/lib/hub/season-store'
 import { formatEur } from '@/lib/hub/status'
 import { PrintButton } from '@/components/owner/PrintButton'
 import { buildStatement, fmtDay, ownerPeriods, periodText, pickPeriod, type Statement } from '@/lib/hub/owner-view'
-import { isValidToken, jobTitle, ownerRows, parseWeek, prepText } from '@/lib/hub/cleaner-view'
+import { isValidToken, jobBadge, jobInstructions, ownerRows, parseWeek, prepText } from '@/lib/hub/cleaner-view'
 
 // Публична страница: токенът в адреса е единственото удостоверяване.
 // Не показваме имена, телефони, имейли и етикети на резервации.
@@ -20,6 +20,7 @@ export const metadata: Metadata = {
   referrer: 'no-referrer',
 }
 
+const BADGE_CLASS = { red: 'bg-red-600 text-white', blue: 'bg-blue-600 text-white', gray: 'bg-gray-600 text-white' } as const
 const DOW = ['неделя', 'понеделник', 'вторник', 'сряда', 'четвъртък', 'петък', 'събота']
 
 export default async function SharedPage({ params, searchParams }: {
@@ -64,9 +65,17 @@ export default async function SharedPage({ params, searchParams }: {
               {list.length === 0 && <p className="text-sm text-gray-400">Няма почистване</p>}
               {list.map((j, i) => (
                 <div key={i} className="mt-2 border-t pt-2 text-sm">
-                  <div className="font-medium">{names.get(j.propertyId)} · {jobTitle(j.kind)}{j.time ? ` · ${j.time}` : ''}</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`rounded-md px-2.5 py-1 text-sm font-bold tracking-wide ${BADGE_CLASS[jobBadge(j.kind).tone]}`}>{jobBadge(j.kind).label}</span>
+                    <span className="font-medium">{names.get(j.propertyId)}{j.time ? ` · ${j.time}` : ''}</span>
+                  </div>
                   {j.sameDayArrival && <div className="font-semibold text-red-600">Пристигат СЪЩИЯ ДЕН</div>}
                   {j.note && j.kind !== 'midstay' && <div>{j.note}</div>}
+                  {jobInstructions(j.kind).length > 0 && (
+                    <ul className="mt-1 space-y-0.5 text-gray-700">
+                      {jobInstructions(j.kind).map((line, k) => <li key={k}>{line}</li>)}
+                    </ul>
+                  )}
                   {j.prep && (
                     <div>{j.prepFor === 'arrival' ? `Следващи гости${j.prepDate && !j.sameDayArrival ? ` (${j.prepDate})` : ''}: ` : 'Гости в имота: '}{prepText(j.prep)}</div>
                   )}

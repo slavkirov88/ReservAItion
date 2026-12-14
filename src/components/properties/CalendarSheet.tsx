@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { ReservationActions } from '@/components/properties/reservations/ReservationActions'
 import { EstiPanel } from '@/components/properties/reservations/EstiPanel'
+import { MidstayPanel } from '@/components/properties/reservations/MidstayPanel'
 import { errorOf, type ActionContext } from '@/components/properties/reservations/shared'
 import { Money } from '@/components/properties/ui/Money'
 import { StatusBadge } from '@/components/properties/ui/StatusBadge'
@@ -89,6 +90,7 @@ function DirectDetails({ sel, ctx, onChanged }: { sel: CalendarSelection; ctx: A
         <div><dt className="text-xs text-muted-foreground">Остава</dt><dd><Money value={row.remaining} className="font-medium" /></dd></div>
       </dl>
       <EstiPanel kind="reservation" id={row.id} />
+      <MidstayPanel id={row.id} />
       <ReservationActions row={row} ctx={ctx} onChanged={onChanged} />
     </div>
   )
