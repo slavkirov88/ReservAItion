@@ -8,7 +8,7 @@ export async function GET() {
   const ctx = await requireTenant()
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { data, error } = await ctx.db.from('properties')
-    .select(`id, name, group_label, capacity, ical_key, active, ${PROPERTY_CARD_SELECT}, channel_links(id, channel, url, last_ok_at, fail_count, last_error)`)
+    .select(`id, name, group_label, capacity, ical_key, active, ${PROPERTY_CARD_SELECT}, owner:owners(id, name, phone, stage), channel_links(id, channel, url, last_ok_at, fail_count, last_error)`)
     .eq('active', true).order('name')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   const rows = (data ?? []) as Record<string, unknown>[]
