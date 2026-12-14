@@ -127,16 +127,43 @@ export default async function SharedPage({ params, searchParams }: {
         </nav>
       )}
 
-      {summary && summary.properties.map(p => (
-        <StatementCard key={p.propertyId} title={p.name} st={buildStatement(p, p.feePct, p.bookingPct)} />
-      ))}
-      {summary && summary.properties.length > 1 && (
-        <StatementCard title="Общо за всички имоти" st={buildStatement(summary.totals, null)} total />
-      )}
-      {summary && <p className="text-xs text-muted-foreground print:hidden">Данните са към момента на отваряне. Презаредете страницата за най-новото. Booking комисионната се смята от сумата на резервациите от Booking.</p>}
+      {summary && (() => {
+        const many = summary.properties.length > 1
+        const only = summary.properties[0]
+        const st = many ? buildStatement(summary.totals, null) : only ? buildStatement(only, only.feePct, only.bookingPct) : null
+        if (!st) return null
+        const unset = !many && st.ownerPct == null
+        return (
+          <section className="rounded-3xl border border-amber-200/30 bg-amber-200/[0.06] p-6 text-center">
+            <p className="text-sm text-zinc-400">Вашата част{chosen ? ` за ${chosen.label.toLowerCase()}` : ''}</p>
+            {unset
+              ? <p className="mt-2 text-zinc-300">Процентът за управление още не е зададен.</p>
+              : <p className="mt-1 font-mono text-4xl font-semibold tabular-nums text-amber-200">{formatEur(st.owner)}</p>}
+            <p className="mt-2 text-sm text-zinc-400">{st.nights} {st.nights === 1 ? 'нощувка' : 'нощувки'} · приходи {formatEur(st.revenue)} · разходи {formatEur(st.expensesTotal)}</p>
+          </section>
+        )
+      })()}
 
-      <section className="space-y-3 print:hidden">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-200/80">Заетост през следващите 90 дни</h2>
+      {summary && (
+        <>
+          <input id="more-detail" type="checkbox" className="peer sr-only" />
+          <label htmlFor="more-detail" className="block cursor-pointer rounded-2xl border border-white/15 p-4 text-center font-medium text-zinc-200 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-200 peer-checked:bg-white/5 print:hidden">Покажи подробно: приходи и разходи по имоти</label>
+          {/* При печат подробностите се показват винаги. */}
+          <div className="hidden space-y-5 peer-checked:block print:block">
+            {summary.properties.map(p => (
+              <StatementCard key={p.propertyId} title={p.name} st={buildStatement(p, p.feePct, p.bookingPct)} />
+            ))}
+            {summary.properties.length > 1 && (
+              <StatementCard title="Общо за всички имоти" st={buildStatement(summary.totals, null)} total />
+            )}
+            <p className="text-xs text-muted-foreground print:hidden">Данните са към момента на отваряне. Презаредете страницата за най-новото. Booking комисионната се смята от сумата на резервациите от Booking.</p>
+          </div>
+        </>
+      )}
+
+      <input id="occ-detail" type="checkbox" className="peer sr-only" />
+      <label htmlFor="occ-detail" className="block cursor-pointer rounded-2xl border border-white/15 p-4 text-center font-medium text-zinc-200 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-200 peer-checked:bg-white/5 print:hidden">Покажи заетостта през следващите 90 дни</label>
+      <section className="hidden space-y-3 peer-checked:block print:hidden">
         {perProp.map(p => (
           <div key={p.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
             <h3 className="font-medium">{names.get(p.id)}</h3>
