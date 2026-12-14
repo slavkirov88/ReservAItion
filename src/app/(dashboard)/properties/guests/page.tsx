@@ -1,12 +1,14 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
 import { PageHeader } from '@/components/properties/ui/PageHeader'
 import { EmptyState } from '@/components/properties/ui/EmptyState'
 import { Money } from '@/components/properties/ui/Money'
 import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { STAGE_LABEL, type Stage } from '@/lib/crm/guest-body'
@@ -21,6 +23,18 @@ export default function GuestsPage() {
   const [q, setQ] = useState('')
   const [rows, setRows] = useState<Row[] | null>(null)
   const [error, setError] = useState('')
+  const router = useRouter()
+  const [adding, setAdding] = useState(false)
+  const [form, setForm] = useState({ name: '', phone: '', email: '' })
+
+  async function create() {
+    const r = await fetch('/api/hub/guests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
+    const d = await r.json().catch(() => ({}))
+    if (r.status === 409 && d.id) { toast.message('Този гост вече го има, отварям го'); router.push(`/properties/guests/${d.id}`); return }
+    if (!r.ok) { toast.error(d.error ?? `Грешка ${r.status}`); return }
+    toast.success('Гостът е добавен')
+    router.push(`/properties/guests/${d.id}`)
+  }
 
   useEffect(() => {
     let stale = false
@@ -41,7 +55,18 @@ export default function GuestsPage() {
     <div className="space-y-4">
       <PropertiesNav />
       <PageHeader title="Гости" description="Всеки, който е резервирал при теб, и всеки, който е питал. Търси по име или телефон." />
-      <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Търси по име, телефон или имейл" autoComplete="off" aria-label="Търсене" className="max-w-md" />
+      <div className="flex flex-wrap gap-2">
+        <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Търси по име, телефон или имейл" autoComplete="off" aria-label="Търсене" className="max-w-md" />
+        <Button type="button" variant="outline" onClick={() => setAdding(a => !a)}>{adding ? 'Затвори' : 'Нов гост'}</Button>
+      </div>
+      {adding && (
+        <div className="flex flex-wrap items-end gap-2 rounded-xl border p-3">
+          <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Име" aria-label="Име" className="w-48" />
+          <Input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="Телефон" type="tel" aria-label="Телефон" className="w-44" />
+          <Input value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="Имейл" type="email" aria-label="Имейл" className="w-56" />
+          <Button type="button" disabled={!form.name.trim() && form.phone.replace(/\D/g, '').length < 7} onClick={create}>Добави</Button>
+        </div>
+      )}
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
       {!rows && !error && <Skeleton className="h-40 w-full" />}
       {rows && rows.length === 0 && <EmptyState title="Няма гости" hint={q ? 'Опитай с друго име или телефон.' : 'Гостите се създават сами при нова резервация с телефон.'} />}

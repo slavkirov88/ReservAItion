@@ -46,3 +46,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!data) return NextResponse.json({ error: 'Собственикът не е намерен' }, { status: 404 })
   return NextResponse.json({ ok: true })
 }
+
+/** Изтриване на ръка. Имотите остават (връзката към собственика се маха), договорите му се трият с него. */
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await requireTenant()
+  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: 'Невалиден идентификатор' }, { status: 400 })
+  const { data, error } = await ctx.db.from('owners').delete().eq('id', id).eq('tenant_id', ctx.tenantId).select('id').maybeSingle()
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (!data) return NextResponse.json({ error: 'Собственикът не е намерен' }, { status: 404 })
+  return NextResponse.json({ ok: true })
+}

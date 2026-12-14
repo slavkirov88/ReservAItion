@@ -1,6 +1,7 @@
 'use client'
 import { use, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ export default function OwnerPage({ params }: { params: Promise<{ id: string }> 
   const [form, setForm] = useState({ name: '', phone: '', email: '', company: '', location: '' })
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const router = useRouter()
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/hub/owners/${id}`)
@@ -40,6 +42,18 @@ export default function OwnerPage({ params }: { params: Promise<{ id: string }> 
       const d = await r.json().catch(() => ({}))
       if (!r.ok) { toast.error(d.error ?? `Грешка ${r.status}`); return }
       toast.success(ok); await load()
+    } finally { setBusy(false) }
+  }
+
+  async function remove() {
+    if (!window.confirm('Да изтрия ли този собственик с бележките му? Имотите остават.')) return
+    setBusy(true)
+    try {
+      const r = await fetch(`/api/hub/owners/${id}`, { method: 'DELETE' })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) { toast.error(d.error ?? `Грешка ${r.status}`); return }
+      toast.success('Изтрито')
+      router.push('/properties/owners')
     } finally { setBusy(false) }
   }
 
@@ -98,6 +112,9 @@ export default function OwnerPage({ params }: { params: Promise<{ id: string }> 
               {o.notes.length === 0 && <li className="text-muted-foreground">Още няма бележки.</li>}
             </ul>
           </section>
+          <div className="pt-2">
+            <Button type="button" variant="outline" disabled={busy} onClick={remove} className="text-red-400">Изтрий завинаги</Button>
+          </div>
         </>
       )}
     </div>

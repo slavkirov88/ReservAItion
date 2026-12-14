@@ -1,6 +1,7 @@
 'use client'
 import { use, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
 import { Money } from '@/components/properties/ui/Money'
@@ -26,6 +27,7 @@ export default function GuestPage({ params }: { params: Promise<{ id: string }> 
   const [form, setForm] = useState({ name: '', phone: '', email: '' })
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const router = useRouter()
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/hub/guests/${id}`)
@@ -43,6 +45,18 @@ export default function GuestPage({ params }: { params: Promise<{ id: string }> 
       const d = await r.json().catch(() => ({}))
       if (!r.ok) { toast.error(d.error ?? `Грешка ${r.status}`); return }
       toast.success(ok); await load()
+    } finally { setBusy(false) }
+  }
+
+  async function remove() {
+    if (!window.confirm('Да изтрия ли този гост? Запитванията му се трият, резервациите остават.')) return
+    setBusy(true)
+    try {
+      const r = await fetch(`/api/hub/guests/${id}`, { method: 'DELETE' })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) { toast.error(d.error ?? `Грешка ${r.status}`); return }
+      toast.success('Изтрито')
+      router.push('/properties/guests')
     } finally { setBusy(false) }
   }
 
@@ -135,6 +149,9 @@ export default function GuestPage({ params }: { params: Promise<{ id: string }> 
               {g.notes.length === 0 && <li className="text-muted-foreground">Още няма бележки.</li>}
             </ul>
           </section>
+          <div className="pt-2">
+            <Button type="button" variant="outline" disabled={busy} onClick={remove} className="text-red-400">Изтрий завинаги</Button>
+          </div>
         </>
       )}
     </div>

@@ -31,3 +31,18 @@ export function patchColumns(p: GuestPatch): Record<string, unknown> {
   if (p.phone !== undefined) { cols.phone = p.phone; cols.phone_norm = normalizePhone(p.phone) }
   return cols
 }
+
+const create = z.object({
+  name: z.string().trim().max(200).default(''),
+  phone: z.string().trim().max(40).default(''),
+  email: z.string().trim().max(200).default(''),
+  note: z.string().trim().max(2000).optional(),
+}).strict()
+
+/** Нов гост на ръка (някой се е обадил). Нужни са име или телефон. */
+export function parseGuestCreate(body: unknown): { ok: true; value: z.infer<typeof create> } | { ok: false; error: string } {
+  const r = create.safeParse(body)
+  if (!r.success) return { ok: false, error: 'Невалидни данни' }
+  if (!r.data.name && !normalizePhone(r.data.phone)) return { ok: false, error: 'Напиши име или телефон' }
+  return { ok: true, value: r.data }
+}

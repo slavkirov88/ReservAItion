@@ -23,3 +23,11 @@ describe('owner bodies', () => {
     expect(parseOwnerLead({ name: 'Иван', email: 'a@b.bg', source: 'tiktok' }).ok).toBe(false)
   })
 })
+
+describe('owner lead cleaning', () => {
+  it('strips asterisks and extra spaces from email fields', () => {
+    const r = parseOwnerLead({ name: '* Поли   Богатова *', phone: '* 0878616131 *', location: '*Приморско*' })
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.value).toMatchObject({ name: 'Поли Богатова', phone: '0878616131', location: 'Приморско' })
+  })
+})
