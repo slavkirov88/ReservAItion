@@ -7,6 +7,7 @@ import { Check } from 'lucide-react'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
 import { DateRangePicker } from '@/components/properties/DateRangePicker'
 import { BookingRefreshCard } from '@/components/properties/BookingRefreshCard'
+import { GuestSuggest } from '@/components/properties/GuestSuggest'
 import { PageHeader } from '@/components/properties/ui/PageHeader'
 import { Money } from '@/components/properties/ui/Money'
 import { Field } from '@/components/properties/setup/fields'
@@ -53,10 +54,11 @@ function Form() {
   const [seasons, setSeasons] = useState<PricingSeason[]>([])
   const [propertyId, setPropertyId] = useState(sp.get('property') ?? '')
   const [checkIn, setCheckIn] = useState(sp.get('date') ?? '')
-  const [checkOut, setCheckOut] = useState('')
+  const [checkOut, setCheckOut] = useState(sp.get('out') ?? '')
   const [guestName, setGuestName] = useState(sp.get('name') ?? '')
   const [guestPhone, setGuestPhone] = useState(sp.get('phone') ?? '')
-  const [adults, setAdults] = useState('2')
+  const [picked, setPicked] = useState(!!sp.get('phone'))
+  const [adults, setAdults] = useState(sp.get('adults') ?? '2')
   const [children, setChildren] = useState('0')
   const [towels, setTowels] = useState('0')
   const [sheets, setSheets] = useState('0')
@@ -234,12 +236,14 @@ function Form() {
             <CardHeader><CardTitle>Гост</CardTitle></CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <Field id="guestName" label="Име">
-                <Input id="guestName" value={guestName} onChange={e => { setGuestName(e.target.value); clearError('guestName') }} aria-invalid={inv('guestName')} autoComplete="off" />
+                <Input id="guestName" value={guestName} onChange={e => { setGuestName(e.target.value); setPicked(false); clearError('guestName') }} aria-invalid={inv('guestName')} autoComplete="off" />
                 {err('guestName')}
+                <GuestSuggest hidden={picked} query={guestName} onPick={g => { setPicked(true); setGuestName(g.name); setGuestPhone(g.phone); clearError('guestName'); clearError('guestPhone') }} />
               </Field>
               <Field id="guestPhone" label="Телефон">
-                <Input id="guestPhone" type="tel" inputMode="tel" value={guestPhone} onChange={e => { setGuestPhone(e.target.value); clearError('guestPhone') }} aria-invalid={inv('guestPhone')} autoComplete="off" />
+                <Input id="guestPhone" type="tel" inputMode="tel" value={guestPhone} onChange={e => { setGuestPhone(e.target.value); setPicked(false); clearError('guestPhone') }} aria-invalid={inv('guestPhone')} autoComplete="off" />
                 {err('guestPhone')}
+                <GuestSuggest hidden={picked} query={guestPhone} onPick={g => { setPicked(true); setGuestName(g.name); setGuestPhone(g.phone); clearError('guestName'); clearError('guestPhone') }} />
               </Field>
               <Field id="adults" label="Възрастни">
                 <Input id="adults" type="number" inputMode="numeric" min={1} max={30} value={adults} onChange={e => { setAdults(e.target.value); clearError('adults') }} aria-invalid={inv('adults')} />
