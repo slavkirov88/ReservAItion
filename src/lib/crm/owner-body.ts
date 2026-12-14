@@ -91,6 +91,10 @@ export type OwnerLead = z.infer<typeof lead>
 export function parseOwnerLead(body: unknown): { ok: true; value: OwnerLead } | { ok: false; error: string } {
   const r = lead.safeParse(body)
   if (!r.success) return { ok: false, error: 'Невалиден лийд' }
-  if (!normalizePhone(r.data.phone) && !r.data.email) return { ok: false, error: 'Нужен е телефон или имейл' }
-  return { ok: true, value: r.data }
+  // Имейлът от формата идва с удебелени стойности (* Иван *): махаме звездичките.
+  const clean = (v: string) => v.replace(/\*/g, '').replace(/\s+/g, ' ').trim()
+  const d = r.data
+  const value: OwnerLead = { ...d, name: clean(d.name), phone: clean(d.phone), email: clean(d.email), location: clean(d.location), propertyType: clean(d.propertyType), message: d.message.trim() }
+  if (!normalizePhone(value.phone) && !value.email) return { ok: false, error: 'Нужен е телефон или имейл' }
+  return { ok: true, value }
 }
