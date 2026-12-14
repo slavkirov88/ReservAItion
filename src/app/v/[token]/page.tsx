@@ -9,7 +9,7 @@ import { loadSeasons } from '@/lib/hub/season-store'
 import { formatEur } from '@/lib/hub/status'
 import { PrintButton } from '@/components/owner/PrintButton'
 import { buildStatement, fmtDay, ownerPeriods, periodText, pickPeriod, type Statement } from '@/lib/hub/owner-view'
-import { isValidToken, jobBadge, jobInstructions, ownerRows, parseWeek, prepText, turnoverState } from '@/lib/hub/cleaner-view'
+import { groupJobsByCity, isValidToken, jobBadge, jobInstructions, ownerRows, parseWeek, prepText, turnoverState, type PropInfo } from '@/lib/hub/cleaner-view'
 import type { CleaningJob } from '@/lib/hub/cleaning'
 
 // Публична страница: токенът в адреса е единственото удостоверяване.
@@ -36,12 +36,13 @@ export default async function SharedPage({ params, searchParams }: {
   if (!link) notFound()
 
   // Винаги ограничено до tenant_id на линка, дори property_ids да съдържат чужд id.
-  let q = db.from('properties').select('id, name, group_label').eq('tenant_id', link.tenant_id).eq('active', true).order('name')
+  let q = db.from('properties').select('id, name, group_label, city').eq('tenant_id', link.tenant_id).eq('active', true).order('name')
   if (link.property_ids?.length) q = q.in('id', link.property_ids)
   else if (link.group_label) q = q.eq('group_label', link.group_label)
   const { data: props } = await q
   const names = new Map((props ?? []).map(p => [p.id as string, p.name as string]))
   const ids = [...names.keys()]
+  const info = new Map<string, PropInfo>((props ?? []).map(p => [p.id as string, { name: String(p.name ?? ''), city: String(p.city ?? '') }]))
 
   if (link.kind === 'cleaner') {
     const today = todayInSofia()
@@ -63,7 +64,7 @@ export default async function SharedPage({ params, searchParams }: {
             <section key={d} className="space-y-3">
               <h2 className="text-lg font-bold">{title} <span className="text-sm font-normal text-gray-500">{fmtDay(d)}</span></h2>
               {list.length === 0 && <p className="rounded-xl border p-4 text-gray-500">Няма почистване.</p>}
-              {list.map((j, i) => <JobCard key={i} job={j} name={names.get(j.propertyId) ?? ''} today={today} big />)}
+              <JobGroups jobs={list} info={info} today={today} big />
             </section>
           )
         })}
@@ -81,7 +82,7 @@ export default async function SharedPage({ params, searchParams }: {
               <section key={d} className="mt-3 rounded-lg border p-3">
                 <h3 className="font-semibold capitalize">{dow} <span className="font-normal text-gray-500">{d}</span></h3>
                 {list.length === 0 && <p className="text-sm text-gray-400">Няма почистване</p>}
-                {list.map((j, i) => <JobCard key={i} job={j} name={names.get(j.propertyId) ?? ''} today={today} />)}
+                <JobGroups jobs={list} info={info} today={today} />
               </section>
             )
           })}
@@ -146,6 +147,22 @@ export default async function SharedPage({ params, searchParams }: {
         ))}
       </section>
     </main>
+  )
+}
+
+function JobGroups({ jobs, info, today, big }: { jobs: CleaningJob[]; info: Map<string, PropInfo>; today: string; big?: boolean }) {
+  const groups = groupJobsByCity(jobs, info)
+  // Градът е заглавие само когато има какво да се разграничава.
+  const showCity = groups.length > 1 || (groups[0]?.city ?? '') !== ''
+  return (
+    <>
+      {groups.map(g => (
+        <div key={g.city || '-'} className={big ? 'space-y-3' : ''}>
+          {showCity && <h3 className={big ? 'text-sm font-bold uppercase tracking-wide text-gray-500' : 'mt-2 text-xs font-bold uppercase tracking-wide text-gray-500'}>{g.city || 'Без град'}</h3>}
+          {g.jobs.map((j, i) => <JobCard key={i} job={j} name={info.get(j.propertyId)?.name ?? ''} today={today} big={big} />)}
+        </div>
+      ))}
+    </>
   )
 }
 

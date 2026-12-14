@@ -78,3 +78,25 @@ export function turnoverState(job: { kind: JobKind; date: string; left: boolean 
   if (job.kind !== 'turnover' || job.date !== today) return null
   return job.left ? 'free' : 'waiting'
 }
+
+export interface PropInfo { name: string; city: string }
+export interface CityGroup<T> { city: string; jobs: T[] }
+
+/**
+ * Работата за един ден по градове (азбучно, "без град" накрая), вътре по час и име на имота.
+ * Така фирмата за почистване планира маршрута си.
+ */
+export function groupJobsByCity<T extends { propertyId: string; time: string | null }>(jobs: T[], props: Map<string, PropInfo>): CityGroup<T>[] {
+  const by = new Map<string, T[]>()
+  for (const j of jobs) {
+    const city = (props.get(j.propertyId)?.city ?? '').trim()
+    by.set(city, [...(by.get(city) ?? []), j])
+  }
+  const name = (j: T) => props.get(j.propertyId)?.name ?? ''
+  return [...by.entries()]
+    .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'bg')))
+    .map(([city, list]) => ({
+      city,
+      jobs: [...list].sort((x, y) => (x.time ?? '99:99').localeCompare(y.time ?? '99:99') || name(x).localeCompare(name(y), 'bg')),
+    }))
+}

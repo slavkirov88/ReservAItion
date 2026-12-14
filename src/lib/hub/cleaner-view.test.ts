@@ -1,4 +1,4 @@
-import { prepText, jobTitle, jobBadge, jobInstructions, ownerRows, isValidToken, parseWeek, turnoverState } from './cleaner-view'
+import { prepText, jobTitle, jobBadge, jobInstructions, ownerRows, isValidToken, parseWeek, turnoverState, groupJobsByCity } from './cleaner-view'
 import type { GuestPrep, OccupancyItem } from './types'
 
 const base: GuestPrep = { adults: 2, children: 0, cot: false, extraTowels: 0, extraSheets: 0, note: '', known: true }
@@ -75,5 +75,22 @@ describe('turnoverState', () => {
     expect(turnoverState({ kind: 'turnover', date: '2027-07-10', left: false }, '2027-07-10')).toBe('waiting')
     expect(turnoverState({ kind: 'turnover', date: '2027-07-11', left: true }, '2027-07-10')).toBeNull()
     expect(turnoverState({ kind: 'midstay', date: '2027-07-10', left: false }, '2027-07-10')).toBeNull()
+  })
+})
+
+describe('groupJobsByCity', () => {
+  const props = new Map([
+    ['a', { name: 'Студио 2', city: 'Приморско' }],
+    ['b', { name: 'Апартамент 1', city: 'Приморско' }],
+    ['c', { name: 'Къща', city: 'Бургас' }],
+    ['d', { name: 'Без град', city: '' }],
+  ])
+  it('groups by city alphabetically, no-city last, and sorts by time then name inside', () => {
+    const jobs = [
+      { propertyId: 'd', time: null }, { propertyId: 'a', time: null }, { propertyId: 'c', time: null }, { propertyId: 'b', time: '09:00' },
+    ]
+    const g = groupJobsByCity(jobs, props)
+    expect(g.map(x => x.city)).toEqual(['Бургас', 'Приморско', ''])
+    expect(g[1].jobs.map(j => j.propertyId)).toEqual(['b', 'a'])
   })
 })
