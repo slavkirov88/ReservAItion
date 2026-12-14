@@ -151,7 +151,7 @@ export default async function SharedPage({ params, searchParams }: {
 
 function JobCard({ job: j, name, today, big }: { job: CleaningJob; name: string; today: string; big?: boolean }) {
   const state = turnoverState(j, today)
-  const box = state === 'free' ? 'border-green-600 bg-green-50' : state === 'waiting' ? 'border-amber-400 bg-amber-50' : 'border-gray-200'
+  const box = state === 'free' ? 'border-green-600 bg-green-50 text-gray-900' : state === 'waiting' ? 'border-amber-400 bg-amber-50 text-gray-900' : 'border-gray-200'
   return (
     <div className={big ? `space-y-2 rounded-2xl border-2 p-4 ${box}` : 'mt-2 space-y-1 border-t pt-2 text-sm'}>
       {state === 'free' && <div className="rounded-xl bg-green-600 px-3 py-3 text-center text-lg font-bold text-white">СВОБОДНО · можеш да влизаш</div>}
