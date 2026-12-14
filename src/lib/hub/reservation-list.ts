@@ -39,6 +39,7 @@ export interface ListRow {
   id: string
   guestName: string
   guestPhone: string
+  guestId: string | null
   propertyId: string
   propertyName: string
   city: string | null
@@ -57,7 +58,7 @@ export interface ListRow {
 
 const num = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
 
-export const LIST_SELECT = 'id, guest_name, guest_phone, property_id, status, check_in_date, check_out_date, total_amount, paid_amount, hold_expires_at, has_pet, discount_amount, properties(name, city)'
+export const LIST_SELECT = 'id, guest_name, guest_phone, guest_id, property_id, status, check_in_date, check_out_date, total_amount, paid_amount, hold_expires_at, has_pet, discount_amount, properties(name, city)'
 
 export function toListRow(r: Record<string, unknown>): ListRow {
   const joined = Array.isArray(r.properties) ? r.properties[0] : r.properties
@@ -68,7 +69,7 @@ export function toListRow(r: Record<string, unknown>): ListRow {
   const total = num(r.total_amount)
   const paid = num(r.paid_amount) ?? 0
   return {
-    id: String(r.id), guestName: String(r.guest_name ?? ''), guestPhone: String(r.guest_phone ?? ''),
+    id: String(r.id), guestName: String(r.guest_name ?? ''), guestPhone: String(r.guest_phone ?? ''), guestId: r.guest_id ? String(r.guest_id) : null,
     propertyId: String(r.property_id), propertyName: prop.name ? String(prop.name) : 'Имот', city: prop.city ? String(prop.city) : null,
     checkIn, checkOut, nights: nightsBetween(checkIn, checkOut), status: String(r.status),
     total, paid, remaining: total == null ? null : Math.max(0, Math.round((total - paid) * 100) / 100),

@@ -17,6 +17,7 @@ const groups: { title: string; items: Item[] }[] = [
       { href: '/properties/esti', label: 'ЕСТИ' },
     ],
   },
+  { title: 'Контакти', items: [{ href: '/properties/guests', label: 'Гости' }] },
   { title: 'Финанси', items: [{ href: '/properties/report', label: 'Отчет' }, { href: '/properties/expenses', label: 'Разходи' }] },
   { title: 'Настройки', items: [{ href: '/properties/setup', label: 'Имоти и линкове' }, { href: '/properties/nearby', label: 'Наоколо' }] },
 ]
@@ -31,7 +32,7 @@ export function PropertiesNav() {
           <li key={g.title} className={cn('contents md:flex md:items-center md:gap-1', gi > 0 && 'md:ml-2 md:border-l md:pl-3')}>
             {g.items.length > 1 && <span className="hidden text-xs uppercase tracking-wide text-muted-foreground md:inline">{g.title}</span>}
             {g.items.map(t => {
-              const active = pathname === t.href || (t.href === '/properties/setup' && pathname.startsWith('/properties/setup/'))
+              const active = pathname === t.href || (t.href === '/properties/guests' && pathname.startsWith('/properties/guests/')) || (t.href === '/properties/setup' && pathname.startsWith('/properties/setup/'))
               return (
                 <Link
                   key={t.href}

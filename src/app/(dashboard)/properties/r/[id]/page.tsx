@@ -70,6 +70,7 @@ export default function ReservationPage({ params }: { params: Promise<{ id: stri
             {row.status === 'hold' && row.holdExpiresAt && <div className="text-amber-500">Задържането изтича {fmtExpiry.format(new Date(row.holdExpiresAt))}</div>}
             {row.hasPet && <div className="text-muted-foreground">С домашен любимец</div>}
           </div>
+          {row.guestId && <Link href={`/properties/guests/${row.guestId}`} className="inline-block text-sm text-primary underline">Досие на госта</Link>}
           {row.guestPhone && (
             <a href={`tel:${row.guestPhone.replace(/[^\d+]/g, '')}`} className="inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm hover:bg-muted">
               <Phone className="h-4 w-4" /> {row.guestPhone}
