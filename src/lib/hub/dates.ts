@@ -30,3 +30,11 @@ export function mondayOf(day: string): string {
 export function todayInSofia(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(now)
 }
+
+/** Час в София (ЧЧ:ММ) от ISO момент; празно, ако е невалиден. */
+export function timeInSofia(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat('bg-BG', { timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit', hour12: false }).format(d)
+}

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { serviceDb } from '@/lib/hub/db'
-import { addDays, mondayOf, todayInSofia } from '@/lib/hub/dates'
+import { addDays, mondayOf, timeInSofia, todayInSofia } from '@/lib/hub/dates'
+import { CleanedButton } from '@/components/owner/CleanedButton'
 import { buildCleaningSchedule } from '@/lib/hub/cleaning'
 import { loadCleaningInputs, loadOccupancy } from '@/lib/hub/occupancy-store'
 import { linkShowsMoney, loadOwnerStatement } from '@/lib/hub/finance-store'
@@ -70,7 +71,7 @@ export default async function SharedPage({ params, searchParams }: {
             <section key={d} className="space-y-3">
               <h2 className="text-lg font-bold">{title} <span className="text-sm font-normal text-gray-500">{fmtDay(d)}</span></h2>
               {list.length === 0 && <p className="rounded-xl border p-4 text-gray-500">Няма почистване.</p>}
-              <JobGroups jobs={list} info={info} today={today} big />
+              <JobGroups jobs={list} info={info} today={today} token={token} big />
             </section>
           )
         })}
@@ -88,7 +89,7 @@ export default async function SharedPage({ params, searchParams }: {
               <section key={d} className="mt-3 rounded-lg border p-3">
                 <h3 className="font-semibold capitalize">{dow} <span className="font-normal text-gray-500">{d}</span></h3>
                 {list.length === 0 && <p className="text-sm text-gray-400">Няма почистване</p>}
-                <JobGroups jobs={list} info={info} today={today} />
+                <JobGroups jobs={list} info={info} today={today} token={token} />
               </section>
             )
           })}
@@ -185,7 +186,7 @@ export default async function SharedPage({ params, searchParams }: {
   )
 }
 
-function JobGroups({ jobs, info, today, big }: { jobs: CleaningJob[]; info: Map<string, PropInfo>; today: string; big?: boolean }) {
+function JobGroups({ jobs, info, today, token, big }: { jobs: CleaningJob[]; info: Map<string, PropInfo>; today: string; token: string; big?: boolean }) {
   const groups = groupJobsByCity(jobs, info)
   // Градът е заглавие само когато има какво да се разграничава.
   const showCity = groups.length > 1 || (groups[0]?.city ?? '') !== ''
@@ -194,14 +195,14 @@ function JobGroups({ jobs, info, today, big }: { jobs: CleaningJob[]; info: Map<
       {groups.map(g => (
         <div key={g.city || '-'} className={big ? 'space-y-3' : ''}>
           {showCity && <h3 className={big ? 'text-sm font-bold uppercase tracking-wide text-gray-500' : 'mt-2 text-xs font-bold uppercase tracking-wide text-gray-500'}>{g.city || 'Без град'}</h3>}
-          {g.jobs.map((j, i) => <JobCard key={i} job={j} name={info.get(j.propertyId)?.name ?? ''} today={today} big={big} />)}
+          {g.jobs.map((j, i) => <JobCard key={i} job={j} name={info.get(j.propertyId)?.name ?? ''} today={today} token={token} big={big} />)}
         </div>
       ))}
     </>
   )
 }
 
-function JobCard({ job: j, name, today, big }: { job: CleaningJob; name: string; today: string; big?: boolean }) {
+function JobCard({ job: j, name, today, token, big }: { job: CleaningJob; name: string; today: string; token: string; big?: boolean }) {
   const state = turnoverState(j, today)
   const box = state === 'free' ? 'border-green-600 bg-green-50 text-gray-900' : state === 'waiting' ? 'border-amber-400 bg-amber-50 text-gray-900' : 'border-gray-200'
   return (
@@ -218,6 +219,11 @@ function JobCard({ job: j, name, today, big }: { job: CleaningJob; name: string;
         <ul className="space-y-0.5 text-gray-700">
           {jobInstructions(j.kind).map((line, k) => <li key={k}>{line}</li>)}
         </ul>
+      )}
+      {j.kind === 'turnover' && j.stayId && j.date <= today && (
+        j.cleanedAt
+          ? <div className="rounded-xl bg-green-600 px-3 py-3 text-center text-lg font-bold text-white">✓ Изчистено в {timeInSofia(j.cleanedAt)} · готов за настаняване</div>
+          : big ? <CleanedButton token={token} stayId={j.stayId} /> : null
       )}
       {j.prep && (
         <div>{j.prepFor === 'arrival' ? `Следващи гости${j.prepDate && !j.sameDayArrival ? ` (${j.prepDate})` : ''}: ` : 'Гости в имота: '}{prepText(j.prep)}</div>
