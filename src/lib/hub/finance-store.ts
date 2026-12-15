@@ -100,3 +100,10 @@ export async function loadOwnerStatement(
   return summarize(await loadFinanceInput(db, tenantId, await withFees(db, tenantId, properties), from, to))
 }
 
+
+/** Входът за цяла година за имотите на собственик (с процента за управление на всеки имот). */
+export async function loadOwnerYearInput(
+  db: SupabaseClient, tenantId: string, properties: { id: string; name: string }[], year: number,
+): Promise<FinanceInput> {
+  return loadFinanceInput(db, tenantId, await withFees(db, tenantId, properties), `${year}-01-01`, `${year + 1}-01-01`)
+}
