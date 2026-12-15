@@ -3,6 +3,7 @@ import { use, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { OwnerFinance } from '@/components/properties/OwnerFinance'
 import { OwnerProperties } from '@/components/properties/OwnerProperties'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
 import { Button } from '@/components/ui/button'
@@ -95,6 +96,8 @@ export default function OwnerPage({ params }: { params: Promise<{ id: string }> 
           </section>
 
           <OwnerProperties ownerId={id} properties={data.properties} onChanged={load} />
+
+          {data.properties.length > 0 && <OwnerFinance ownerId={id} />}
 
           <section className="space-y-2 rounded-xl border p-4">
             <h2 className="font-medium">Бележки</h2>
