@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { serviceDb } from '@/lib/hub/db'
 import { addDays, mondayOf, timeInSofia, todayInSofia } from '@/lib/hub/dates'
 import { CleanedButton } from '@/components/owner/CleanedButton'
+import { AutoRefresh } from '@/components/owner/AutoRefresh'
 import { buildCleaningSchedule } from '@/lib/hub/cleaning'
 import { loadCleaningInputs, loadOccupancy } from '@/lib/hub/occupancy-store'
 import { linkShowsMoney, loadOwnerStatement } from '@/lib/hub/finance-store'
@@ -65,6 +66,7 @@ export default async function SharedPage({ params, searchParams }: {
     return (
       <main className="mx-auto max-w-xl space-y-5 p-4">
         <h1 className="text-xl font-bold">{link.label || 'График за почистване'}</h1>
+        <AutoRefresh minutes={10} />
         {focus.map(({ d, title }) => {
           const list = jobs.filter(j => j.date === d)
           return (
