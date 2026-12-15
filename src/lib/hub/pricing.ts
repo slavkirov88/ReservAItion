@@ -1,8 +1,19 @@
 import { fromMs, toMs } from './dates'
 
+/** Промоция за дълъг престой: "4 за 3" (free_nights) или процент от нощувките (percent). */
+export interface StayPromo {
+  id: string
+  kind: 'free_nights' | 'percent'
+  minNights: number
+  payNights: number | null
+  percent: number | null
+}
+
 export interface PricingSeason {
   id: string
   name: string
+  /** Промоциите, които важат за нощите в този сезон */
+  promos?: StayPromo[]
   /** YYYY-MM-DD, включително */
   start: string
   /** YYYY-MM-DD, включително */
@@ -43,6 +54,7 @@ export interface SuggestedTotal {
   description: string
   petFee?: number
   discount?: number
+  promo?: { label: string; amount: number }
   seasonBreakdown?: SeasonBreakdownItem[]
 }
 
@@ -67,6 +79,29 @@ const weekendWord = (n: number): string => (n === 1 ? 'уикенд нощувк
 
 interface Group { weekend: boolean; rate: number; season: string | null; nights: number }
 
+/** Най-изгодната промоция за нощите. Нощите над правилото се плащат по пълна цена; "подарък" са най-евтините нощи. */
+function bestPromo(nights: { cents: number; promos: StayPromo[] }[]): { label: string; cents: number } | null {
+  const byId = new Map<string, StayPromo>()
+  for (const n of nights) for (const p of n.promos) byId.set(p.id, p)
+  let best: { label: string; cents: number } | null = null
+  for (const p of byId.values()) {
+    const eligible = nights.filter(n => n.promos.some(x => x.id === p.id)).map(n => n.cents)
+    if (eligible.length < p.minNights) continue
+    let cents = 0
+    let label = ''
+    if (p.kind === 'free_nights' && p.payNights != null && p.payNights < p.minNights) {
+      const free = p.minNights - p.payNights
+      cents = [...eligible].sort((a, b) => a - b).slice(0, free).reduce((s, c) => s + c, 0)
+      label = `Промоция ${p.minNights} за ${p.payNights}`
+    } else if (p.kind === 'percent' && p.percent != null && p.percent > 0) {
+      cents = Math.round(eligible.reduce((s, c) => s + c, 0) * p.percent / 100)
+      label = `Промоция −${String(p.percent).replace('.', ',')} %`
+    }
+    if (cents > 0 && (!best || cents > best.cents)) best = { label: `${label}: −${fmt(cents)} €`, cents }
+  }
+  return best
+}
+
 /** Подробна цена за престой. checkOut е изключителен; краят на сезона е включителен. */
 export function suggestTotalDetailed(input: SuggestTotalInput): SuggestTotalDetailed {
   const { checkIn, checkOut } = input
@@ -84,6 +119,7 @@ export function suggestTotalDetailed(input: SuggestTotalInput): SuggestTotalDeta
   let nights = 0
   let weekendNights = 0
   let nightsTotal = 0
+  const priced: { cents: number; promos: StayPromo[] }[] = []
 
   const start = toMs(checkIn)
   const end = toMs(checkOut)
@@ -110,6 +146,7 @@ export function suggestTotalDetailed(input: SuggestTotalInput): SuggestTotalDeta
     nights += 1
     if (weekend) weekendNights += 1
     nightsTotal += rate
+    priced.push({ cents: rate, promos: season?.promos ?? [] })
     const g = groups.find(x => x.weekend === weekend && x.rate === rate && x.season === seasonName)
     if (g) g.nights += 1
     else groups.push({ weekend, rate, season: seasonName, nights: 1 })
@@ -135,7 +172,11 @@ export function suggestTotalDetailed(input: SuggestTotalInput): SuggestTotalDeta
   const discount = toCents(input.discount)
   if (discount > 0) lines.push({ label: `намаление ${fmt(discount)} €`, amount: -discount / 100 })
 
-  const totalCents = Math.max(0, nightsTotal + cleaning + petCents - discount)
+  // Промоция: една, най-изгодната; не се комбинира с ръчно намаление.
+  const promo = discount > 0 ? null : bestPromo(priced)
+  if (promo) lines.push({ label: promo.label, amount: -promo.cents / 100 })
+
+  const totalCents = Math.max(0, nightsTotal + cleaning + petCents - discount - (promo?.cents ?? 0))
 
   const description = lines
     .map((l, i) => (l.amount < 0 ? `− ${l.label}` : i === 0 ? l.label : `+ ${l.label}`))
@@ -157,6 +198,7 @@ export function suggestTotalDetailed(input: SuggestTotalInput): SuggestTotalDeta
   }
   if (petCents > 0) result.petFee = petCents / 100
   if (discount > 0) result.discount = discount / 100
+  if (promo) result.promo = { label: promo.label, amount: promo.cents / 100 }
   return { ok: true, ...result, lines }
 }
 

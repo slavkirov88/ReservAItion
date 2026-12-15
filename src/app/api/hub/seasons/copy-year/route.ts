@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireTenant } from '@/lib/hub/db'
-import { loadSeasonRates, loadSeasons, seasonFromRow } from '@/lib/hub/season-store'
+import { loadPromos, loadSeasonRates, loadSeasons, seasonFromRow } from '@/lib/hub/season-store'
 import { parseCopyYearBody, planSeasonCopy, scaleMoney } from '@/lib/hub/price-copy'
 
 /** Пренася сезоните от една година в следващата, заедно с цените по имоти (по желание с процент). */
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     const rates = await loadSeasonRates(ctx.db, ctx.tenantId, propertyIds)
 
     let created = 0
+    const idMap = new Map<string, string>()
     let ratesCopied = 0
     for (const c of plan.create) {
       const { data, error } = await ctx.db.from('price_seasons')
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
       if (error || !data) throw new Error(error?.message ?? 'Неуспешен запис на сезон')
       created++
       const newId = seasonFromRow(data).id
+      idMap.set(c.sourceId, newId)
       if (c.extra.length > 0) {
         const { error: xErr } = await ctx.db.from('price_season_periods')
           .insert(c.extra.map(x => ({ tenant_id: ctx.tenantId, season_id: newId, start_date: x.startDate, end_date: x.endDate })))
@@ -53,6 +55,13 @@ export async function POST(request: Request) {
         if (rErr) throw new Error(rErr.message)
         ratesCopied += rows.length
       }
+    }
+    // Промоциите на стария сезон важат и за новия.
+    for (const promo of await loadPromos(ctx.db, ctx.tenantId)) {
+      const add = promo.seasonIds.map(id => idMap.get(id)).filter((x): x is string => !!x)
+      if (add.length === 0) continue
+      const { error: prErr } = await ctx.db.from('stay_promos').update({ season_ids: [...promo.seasonIds, ...add] }).eq('id', promo.id).eq('tenant_id', ctx.tenantId)
+      if (prErr) throw new Error(prErr.message)
     }
     return NextResponse.json({ created, ratesCopied, skipped: plan.skipped, toYear: fromYear + 1 }, { status: 201 })
   } catch (e) {
