@@ -7,11 +7,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { EmptyState } from '@/components/properties/ui/EmptyState'
 import { ConfirmDialog } from './ConfirmDialog'
+import { shiftYear } from '@/lib/hub/price-copy'
 import { dmy, errorOf, type Season } from './shared'
+
+type Draft = { id: string; name: string; start: string; end: string; periods: { id: string; start: string; end: string }[] }
 
 export function SeasonsCard({ seasons, onChanged }: { seasons: Season[]; onChanged: () => void }) {
   const [toDelete, setToDelete] = useState<Season | null>(null)
   const [addingFor, setAddingFor] = useState<string | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [saving, setSaving] = useState(false)
   const years = [...new Set(seasons.map(x => Number(x.startDate.slice(0, 4))))].sort((a, b) => a - b)
   const [fromYear, setFromYear] = useState('')
   const [percent, setPercent] = useState('0')
@@ -74,6 +79,31 @@ export function SeasonsCard({ seasons, onChanged }: { seasons: Season[]; onChang
     onChanged()
   }
 
+  function startEdit(s: Season) {
+    setAddingFor(null)
+    setDraft({ id: s.id, name: s.name, start: s.startDate, end: s.endDate, periods: (s.extra ?? []).map(x => ({ id: x.id, start: x.startDate, end: x.endDate })) })
+  }
+  const shiftDraft = (years: number) => setDraft(d => d && ({
+    ...d, start: shiftYear(d.start, years), end: shiftYear(d.end, years),
+    periods: d.periods.map(p => ({ ...p, start: shiftYear(p.start, years), end: shiftYear(p.end, years) })),
+  }))
+
+  async function saveEdit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!draft) return
+    setSaving(true)
+    try {
+      const r = await fetch(`/api/hub/seasons/${encodeURIComponent(draft.id)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: draft.name, startDate: draft.start, endDate: draft.end, periods: draft.periods.map(p => ({ id: p.id, startDate: p.start, endDate: p.end })) }),
+      })
+      if (!r.ok) { toast.error(await errorOf(r)) } else { toast.success('Сезонът е променен'); setDraft(null); onChanged() }
+    } catch {
+      toast.error('Грешка при връзката')
+    }
+    setSaving(false)
+  }
+
   async function removePeriod(seasonId: string, periodId: string) {
     try {
       const r = await fetch(`/api/hub/seasons/${encodeURIComponent(seasonId)}/periods/${encodeURIComponent(periodId)}`, { method: 'DELETE' })
@@ -110,10 +140,33 @@ export function SeasonsCard({ seasons, onChanged }: { seasons: Season[]; onChang
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">{s.name}</span>
                   <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setAddingFor(addingFor === s.id ? null : s.id)}>+ Период</Button>
+                    <Button variant="outline" size="sm" onClick={() => (draft?.id === s.id ? setDraft(null) : startEdit(s))}>Промени</Button>
+                    <Button variant="outline" size="sm" onClick={() => { setDraft(null); setAddingFor(addingFor === s.id ? null : s.id) }}>+ Период</Button>
                     <Button variant="destructive" size="sm" onClick={() => setToDelete(s)}>Изтрий</Button>
                   </div>
                 </div>
+                {draft?.id === s.id && (
+                  <form className="space-y-3 rounded-lg border border-dashed p-3" onSubmit={saveEdit}>
+                    <div className="space-y-1.5"><Label htmlFor={`en-${s.id}`}>Име</Label><Input id={`en-${s.id}`} value={draft.name} maxLength={60} required onChange={e => setDraft({ ...draft, name: e.target.value })} /></div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="space-y-1.5"><Label htmlFor={`es-${s.id}`}>От</Label><Input id={`es-${s.id}`} type="date" required value={draft.start} onChange={e => setDraft({ ...draft, start: e.target.value })} /></div>
+                      <div className="space-y-1.5"><Label htmlFor={`ee-${s.id}`}>До</Label><Input id={`ee-${s.id}`} type="date" required value={draft.end} onChange={e => setDraft({ ...draft, end: e.target.value })} /></div>
+                    </div>
+                    {draft.periods.map((p, i) => (
+                      <div key={p.id} className="grid gap-2 sm:grid-cols-2">
+                        <div className="space-y-1.5"><Label htmlFor={`ps-${p.id}`}>Период {i + 2}: от</Label><Input id={`ps-${p.id}`} type="date" required value={p.start} onChange={e => setDraft({ ...draft, periods: draft.periods.map(x => (x.id === p.id ? { ...x, start: e.target.value } : x)) })} /></div>
+                        <div className="space-y-1.5"><Label htmlFor={`pe-${p.id}`}>до</Label><Input id={`pe-${p.id}`} type="date" required value={p.end} onChange={e => setDraft({ ...draft, periods: draft.periods.map(x => (x.id === p.id ? { ...x, end: e.target.value } : x)) })} /></div>
+                      </div>
+                    ))}
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" size="sm" variant="outline" onClick={() => shiftDraft(1)}>Всички дати +1 година</Button>
+                      <Button type="button" size="sm" variant="outline" onClick={() => shiftDraft(-1)}>Всички дати −1 година</Button>
+                      <Button type="submit" size="sm" disabled={saving}>{saving ? 'Записвам...' : 'Запази'}</Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>Отказ</Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Цените по имоти и промоциите остават. Променят се само името и датите.</p>
+                  </form>
+                )}
                 <ul className="space-y-1 text-muted-foreground">
                   <li>{dmy(s.startDate)} - {dmy(s.endDate)}</li>
                   {(s.extra ?? []).map(x => (
