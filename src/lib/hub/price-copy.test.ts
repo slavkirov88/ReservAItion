@@ -79,3 +79,19 @@ describe('parseCopyYearBody', () => {
     expect(parseCopyYearBody({ fromYear: '2027' }).ok).toBe(false)
   })
 })
+
+describe('planSeasonCopy с няколко периода', () => {
+  it('пренася и допълнителните периоди с една година напред', () => {
+    const plan = planSeasonCopy([{ id: 'a', name: 'Нисък', startDate: '2026-06-01', endDate: '2026-06-16', extra: [{ startDate: '2026-09-14', endDate: '2026-09-30' }] }], 2026)
+    expect(plan.skipped).toEqual([])
+    expect(plan.create).toEqual([{ sourceId: 'a', name: 'Нисък', startDate: '2027-06-01', endDate: '2027-06-16', extra: [{ startDate: '2027-09-14', endDate: '2027-09-30' }] }])
+  })
+  it('пропуска сезон, ако допълнителен период се застъпва с налична година', () => {
+    const plan = planSeasonCopy([
+      { id: 'a', name: 'Нисък', startDate: '2026-06-01', endDate: '2026-06-16', extra: [{ startDate: '2026-09-14', endDate: '2026-09-30' }] },
+      { id: 'b', name: 'Среден', startDate: '2027-09-20', endDate: '2027-09-25' },
+    ], 2026)
+    expect(plan.create).toEqual([])
+    expect(plan.skipped[0].name).toBe('Нисък')
+  })
+})

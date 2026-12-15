@@ -5,7 +5,7 @@ import { fromMs, nightsBetween, toMs } from '@/lib/hub/dates'
 import { findAvailability, type AvailabilityProperty } from '@/lib/hub/availability'
 import { loadOccupancyMany } from '@/lib/hub/occupancy-store'
 import type { PricingSeason } from '@/lib/hub/pricing'
-import { loadSeasonRates, loadSeasons, ratesToMap, toPricingSeason } from '@/lib/hub/season-store'
+import { loadSeasonRates, loadSeasons, ratesToMap, toPricingSeasons } from '@/lib/hub/season-store'
 
 const MAX_NIGHTS = 60
 const realDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(d => fromMs(toMs(d)) === d)
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
 
   let seasons: PricingSeason[] = []
   try {
-    seasons = (await loadSeasons(ctx.db, ctx.tenantId)).map(toPricingSeason)
+    seasons = (await loadSeasons(ctx.db, ctx.tenantId)).flatMap(toPricingSeasons)
     const rates = await loadSeasonRates(ctx.db, ctx.tenantId, properties.map(p => p.id))
     for (const p of properties) p.seasonRates = ratesToMap(rates[p.id])
   } catch (e) {

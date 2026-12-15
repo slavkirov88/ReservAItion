@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireTenant } from '@/lib/hub/db'
 import { loadSeasons, seasonFromRow } from '@/lib/hub/season-store'
 import { overlapsExisting, parseSeasonBody } from '@/lib/hub/season-body'
+import { allRanges } from '@/lib/hub/season-periods'
 
 const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
 
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
   try { existing = await loadSeasons(ctx.db, ctx.tenantId) } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Грешка при зареждане' }, { status: 500 })
   }
-  const clash = overlapsExisting(b, existing)
+  const clash = overlapsExisting(b, allRanges(existing))
   if (clash) {
     return NextResponse.json({ error: `Датите се застъпват със сезон „${clash.name}“ (${dmy(clash.startDate)} - ${dmy(clash.endDate)})` }, { status: 409 })
   }

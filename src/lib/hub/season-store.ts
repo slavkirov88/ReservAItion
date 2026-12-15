@@ -1,13 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { PricingSeason, SeasonRate } from './pricing'
+import type { SeasonRate } from './pricing'
+import type { SeasonPeriod } from './season-periods'
 
-export interface SeasonRow { id: string; name: string; startDate: string; endDate: string }
+export { seasonPeriods, toPricingSeasons } from './season-periods'
 
-export function seasonFromRow(r: Record<string, unknown>): SeasonRow {
-  return { id: String(r.id), name: String(r.name), startDate: String(r.start_date), endDate: String(r.end_date) }
+export interface SeasonRow { id: string; name: string; startDate: string; endDate: string; extra: SeasonPeriod[] }
+
+export function seasonFromRow(r: Record<string, unknown>, extra: SeasonPeriod[] = []): SeasonRow {
+  return { id: String(r.id), name: String(r.name), startDate: String(r.start_date), endDate: String(r.end_date), extra }
 }
-
-export const toPricingSeason = (s: SeasonRow): PricingSeason => ({ id: s.id, name: s.name, start: s.startDate, end: s.endDate })
 
 /** Сезоните на наемателя, по начална дата. */
 export async function loadSeasons(db: SupabaseClient, tenantId: string): Promise<SeasonRow[]> {
@@ -15,7 +16,17 @@ export async function loadSeasons(db: SupabaseClient, tenantId: string): Promise
     .select('id, name, start_date, end_date')
     .eq('tenant_id', tenantId).order('start_date')
   if (error) throw new Error(error.message)
-  return (data ?? []).map(seasonFromRow)
+  // Допълнителните периоди; ако таблицата още я няма (миграция 032), сезоните работят с един период.
+  const extra: Record<string, SeasonPeriod[]> = {}
+  const { data: more, error: moreErr } = await db.from('price_season_periods')
+    .select('id, season_id, start_date, end_date')
+    .eq('tenant_id', tenantId).order('start_date')
+  if (!moreErr) {
+    for (const r of (more ?? []) as Record<string, unknown>[]) {
+      ;(extra[String(r.season_id)] ??= []).push({ id: String(r.id), startDate: String(r.start_date), endDate: String(r.end_date) })
+    }
+  }
+  return (data ?? []).map(r => seasonFromRow(r, extra[String((r as Record<string, unknown>).id)] ?? []))
 }
 
 export interface PropertySeasonRate { seasonId: string; nightlyRate: number; weekendRate: number | null }

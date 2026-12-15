@@ -12,6 +12,7 @@ import { errorOf, type ActionContext, type HubProperty } from '@/components/prop
 import { dmy } from '@/components/properties/setup/shared'
 import { todayInSofia } from '@/lib/hub/dates'
 import type { PricingSeason } from '@/lib/hub/pricing'
+import { toPricingSeasons, type SeasonWithPeriods } from '@/lib/hub/season-periods'
 import type { ListRow } from '@/lib/hub/reservation-list'
 
 const fmtExpiry = new Intl.DateTimeFormat('bg-BG', { timeZone: 'Europe/Sofia', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -30,7 +31,7 @@ export default function ReservationPage({ params }: { params: Promise<{ id: stri
   useEffect(() => {
     fetch('/api/hub/properties').then(r => (r.ok ? r.json() : null)).then(d => setProperties((d?.properties ?? []) as HubProperty[])).catch(() => {})
     fetch('/api/hub/seasons').then(r => (r.ok ? r.json() : null)).then(d => {
-      setSeasons(((d?.seasons ?? []) as { id: string; name: string; startDate: string; endDate: string }[]).map(s => ({ id: s.id, name: s.name, start: s.startDate, end: s.endDate })))
+      setSeasons(((d?.seasons ?? []) as SeasonWithPeriods[]).flatMap(toPricingSeasons))
     }).catch(() => {})
   }, [])
 

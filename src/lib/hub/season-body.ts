@@ -24,6 +24,16 @@ export function parseSeasonBody(body: unknown): { ok: true; value: SeasonBody } 
   return { ok: true, value: parsed.data }
 }
 
+const periodSchema = z.object({ startDate: day, endDate: day })
+export type PeriodBody = z.infer<typeof periodSchema>
+
+export function parsePeriodBody(body: unknown): { ok: true; value: PeriodBody } | { ok: false; error: string } {
+  const parsed = periodSchema.safeParse(body)
+  if (!parsed.success) return { ok: false, error: 'Невалидно тяло на заявката' }
+  if (parsed.data.endDate < parsed.data.startDate) return { ok: false, error: 'Краят не може да е преди началото' }
+  return { ok: true, value: parsed.data }
+}
+
 export interface SeasonRange { startDate: string; endDate: string }
 
 /** Включителни диапазони: връща първия застъпващ се сезон или null. */

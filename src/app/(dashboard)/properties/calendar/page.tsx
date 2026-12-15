@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { MONTH_NAMES_BG, addMonths, monthRange } from '@/lib/hub/date-range'
 import { todayInSofia } from '@/lib/hub/dates'
 import type { PricingSeason } from '@/lib/hub/pricing'
+import { toPricingSeasons, type SeasonWithPeriods } from '@/lib/hub/season-periods'
 import type { OccupancyItem } from '@/lib/hub/types'
 import { cn } from '@/lib/utils'
 
@@ -43,7 +44,7 @@ export default function CalendarPage() {
   useEffect(() => {
     fetch('/api/hub/properties').then(r => (r.ok ? r.json() : null)).then(d => setProperties((d?.properties ?? []) as HubProperty[])).catch(() => {})
     fetch('/api/hub/seasons').then(r => (r.ok ? r.json() : null)).then(d => {
-      setSeasons(((d?.seasons ?? []) as { id: string; name: string; startDate: string; endDate: string }[]).map(s => ({ id: s.id, name: s.name, start: s.startDate, end: s.endDate })))
+      setSeasons(((d?.seasons ?? []) as SeasonWithPeriods[]).flatMap(toPricingSeasons))
     }).catch(() => {})
   }, [])
   const ctx: ActionContext = useMemo(() => ({ properties, seasons, today }), [properties, seasons, today])

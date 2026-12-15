@@ -12,7 +12,7 @@ export type Prop = {
   depositAccount: 'main' | 'alt'
   seasonRates: { seasonId: string; nightlyRate: number; weekendRate: number | null }[]
 }
-export type Season = { id: string; name: string; startDate: string; endDate: string }
+export type Season = { id: string; name: string; startDate: string; endDate: string; extra?: { id: string; startDate: string; endDate: string }[] }
 export type ShareLink = { id: string; token: string; kind: 'cleaner' | 'owner'; label: string; property_ids: string[]; group_label: string | null }
 
 export const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
