@@ -115,10 +115,10 @@ export interface TodayStay {
   id: string; propertyId: string; source: 'direct' | 'booking' | 'airbnb'; label: string; start: string; end: string
 }
 export interface TodayJob {
-  date: string; propertyId: string; kind: 'turnover' | 'midstay' | 'extra'; time: string | null; note: string; sameDayArrival: boolean
+  date: string; propertyId: string; kind: 'turnover' | 'midstay' | 'extra'; time: string | null; note: string; sameDayArrival: boolean; cleanedAt?: string | null
 }
 export interface TodayRow {
-  id: string; propertyName: string; who: string; status: StatusKey; note: string; time: string | null
+  id: string; propertyName: string; who: string; status: StatusKey; note: string; time: string | null; cleanedAt?: string | null
 }
 
 const whoOf = (s: TodayStay) => (s.source === 'direct' ? s.label : CHANNEL[s.source])
@@ -134,7 +134,7 @@ export function buildTodayLists(p: {
   const departures = p.stays.filter(s => s.end === p.today).map(row).sort(byName)
   const cleaning = p.jobs.filter(j => j.date === p.today).map((j, i): TodayRow => ({
     id: `job:${i}:${j.propertyId}`, propertyName: name(j.propertyId), who: JOB_LABEL[j.kind], status: 'confirmed',
-    note: [j.sameDayArrival ? 'Същия ден има пристигане' : '', j.note].filter(Boolean).join('. '), time: j.time,
+    note: [j.sameDayArrival ? 'Същия ден има пристигане' : '', j.note].filter(Boolean).join('. '), time: j.time, cleanedAt: j.cleanedAt ?? null,
   })).sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99') || byName(a, b))
   return { arrivals, departures, cleaning }
 }

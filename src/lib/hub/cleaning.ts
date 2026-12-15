@@ -14,6 +14,8 @@ export interface StayInput {
   midstayOverrides?: MidstayOverrides
   /** гостът е натиснал "Напуснахме стаята" */
   leftAt?: string | null
+  /** чистачката е натиснала "Изчистено" */
+  cleanedAt?: string | null
 }
 export interface ManualTaskInput {
   id: string
@@ -37,6 +39,8 @@ export interface CleaningJob {
   stayId: string | null
   /** само за смяна: гостите казаха, че са излезли */
   left: boolean
+  /** само за смяна: кога е изчистено (ISO) */
+  cleanedAt: string | null
 }
 
 export function buildCleaningSchedule(
@@ -55,7 +59,7 @@ export function buildCleaningSchedule(
       jobs.push({
         date: s.end, propertyId: s.propertyId, kind: 'turnover', time: null, note: '',
         sameDayArrival: next?.start === s.end,
-        prep: next?.prep ?? null, prepFor: next ? 'arrival' : null, prepDate: next?.start ?? null, stayId: s.id, left: !!s.leftAt,
+        prep: next?.prep ?? null, prepFor: next ? 'arrival' : null, prepDate: next?.start ?? null, stayId: s.id, left: !!s.leftAt, cleanedAt: s.cleanedAt ?? null,
       })
     }
     // Междинно: ден 1 = пристигане, първо на ден 4, после през 4 дни, само за престой над 4 нощи;
@@ -64,7 +68,7 @@ export function buildCleaningSchedule(
       if (!inRange(d)) continue
       jobs.push({
         date: d, propertyId: s.propertyId, kind: 'midstay', time: null, note: 'междинно почистване',
-        sameDayArrival: false, prep: s.prep, prepFor: 'inhouse', prepDate: null, stayId: s.id, left: false,
+        sameDayArrival: false, prep: s.prep, prepFor: 'inhouse', prepDate: null, stayId: s.id, left: false, cleanedAt: null,
       })
     }
   }
@@ -73,7 +77,7 @@ export function buildCleaningSchedule(
     if (!inRange(t.date)) continue
     jobs.push({
       date: t.date, propertyId: t.propertyId, kind: 'extra', time: t.time, note: t.note,
-      sameDayArrival: false, prep: null, prepFor: null, prepDate: null, stayId: null, left: false,
+      sameDayArrival: false, prep: null, prepFor: null, prepDate: null, stayId: null, left: false, cleanedAt: null,
     })
   }
 

@@ -1,4 +1,5 @@
 'use client'
+import { timeInSofia } from '@/lib/hub/dates'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
@@ -51,6 +52,7 @@ function DayList({ title, rows, empty, showTime }: { title: string; rows: TodayR
                   <p className="text-muted-foreground">{showTime && r.time ? `${r.time} · ` : ''}{r.who}{r.note ? ` · ${r.note}` : ''}</p>
                 </div>
                 {!showTime && <StatusBadge status={r.status} className="shrink-0" />}
+                {r.cleanedAt && <span className="shrink-0 rounded-md bg-green-600/20 px-2 py-0.5 text-xs font-medium text-green-400">Изчистено {timeInSofia(r.cleanedAt)}</span>}
               </li>
             ))}
           </ul>
