@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SeasonsCard } from '@/components/properties/setup/SeasonsCard'
+import { PromosCard } from '@/components/properties/setup/PromosCard'
 import { ShareLinksCard } from '@/components/properties/setup/ShareLinksCard'
 import { errorOf, useOrigin, sendJson, type Prop, type Season, type ShareLink } from '@/components/properties/setup/shared'
 import { channelHealth, seasonsMissingRate, type ChannelHealth } from '@/lib/hub/setup-view'
@@ -121,6 +122,7 @@ export default function SetupPage() {
       </div>
 
       <SeasonsCard seasons={seasons} onChanged={reload} />
+      <PromosCard seasons={seasons} />
       <ShareLinksCard props={props} links={links} origin={origin} onChanged={reload} />
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>

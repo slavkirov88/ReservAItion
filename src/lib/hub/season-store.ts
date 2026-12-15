@@ -1,13 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { SeasonRate } from './pricing'
+import type { SeasonRate, StayPromo } from './pricing'
 import type { SeasonPeriod } from './season-periods'
 
 export { seasonPeriods, toPricingSeasons } from './season-periods'
 
-export interface SeasonRow { id: string; name: string; startDate: string; endDate: string; extra: SeasonPeriod[] }
+export interface SeasonRow { id: string; name: string; startDate: string; endDate: string; extra: SeasonPeriod[]; promos: StayPromo[] }
 
-export function seasonFromRow(r: Record<string, unknown>, extra: SeasonPeriod[] = []): SeasonRow {
-  return { id: String(r.id), name: String(r.name), startDate: String(r.start_date), endDate: String(r.end_date), extra }
+export function seasonFromRow(r: Record<string, unknown>, extra: SeasonPeriod[] = [], promos: StayPromo[] = []): SeasonRow {
+  return { id: String(r.id), name: String(r.name), startDate: String(r.start_date), endDate: String(r.end_date), extra, promos }
 }
 
 /** Сезоните на наемателя, по начална дата. */
@@ -26,7 +26,31 @@ export async function loadSeasons(db: SupabaseClient, tenantId: string): Promise
       ;(extra[String(r.season_id)] ??= []).push({ id: String(r.id), startDate: String(r.start_date), endDate: String(r.end_date) })
     }
   }
-  return (data ?? []).map(r => seasonFromRow(r, extra[String((r as Record<string, unknown>).id)] ?? []))
+  const promos = (await loadPromos(db, tenantId)).filter(x => x.active)
+  return (data ?? []).map(r => {
+    const id = String((r as Record<string, unknown>).id)
+    return seasonFromRow(r, extra[id] ?? [], promos.filter(x => x.seasonIds.includes(id)).map(x => ({ id: x.id, kind: x.kind, minNights: x.minNights, payNights: x.payNights, percent: x.percent })))
+  })
+}
+
+export interface PromoRow extends StayPromo { seasonIds: string[]; active: boolean }
+
+export function promoFromRow(r: Record<string, unknown>): PromoRow {
+  return {
+    id: String(r.id), kind: r.kind === 'percent' ? 'percent' : 'free_nights',
+    minNights: Number(r.min_nights), payNights: r.pay_nights == null ? null : Number(r.pay_nights),
+    percent: r.percent == null ? null : Number(r.percent),
+    seasonIds: Array.isArray(r.season_ids) ? (r.season_ids as unknown[]).map(String) : [], active: r.active !== false,
+  }
+}
+
+/** Промоциите на наемателя; ако таблицата още я няма (миграция 033), няма промоции. */
+export async function loadPromos(db: SupabaseClient, tenantId: string): Promise<PromoRow[]> {
+  const { data, error } = await db.from('stay_promos')
+    .select('id, kind, min_nights, pay_nights, percent, season_ids, active')
+    .eq('tenant_id', tenantId).order('created_at')
+  if (error) return []
+  return ((data ?? []) as Record<string, unknown>[]).map(promoFromRow)
 }
 
 export interface PropertySeasonRate { seasonId: string; nightlyRate: number; weekendRate: number | null }

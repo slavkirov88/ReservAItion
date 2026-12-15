@@ -158,3 +158,46 @@ describe('suggestTotal with seasons, pet and discount', () => {
     expect(r!.total).toBe(33.98)
   })
 })
+
+describe('промоции за дълъг престой', () => {
+  const p43 = { id: 'p43', kind: 'free_nights' as const, minNights: 4, payNights: 3, percent: null }
+  const p75 = { id: 'p75', kind: 'free_nights' as const, minNights: 7, payNights: 5, percent: null }
+  const pct = { id: 'pct', kind: 'percent' as const, minNights: 1, payNights: null, percent: 10 }
+  const low = { id: 's1', name: 'Нисък', start: '2027-06-01', end: '2027-06-30', promos: [p43, p75] }
+  const high = { id: 's2', name: 'Висок', start: '2027-07-09', end: '2027-08-26', promos: [pct] }
+  const rates = { s1: { nightlyRate: 75, weekendRate: null }, s2: { nightlyRate: 118, weekendRate: null } }
+  const input = { nightlyRate: 100, weekendRate: null, cleaningFee: null, seasons: [low, high], seasonRates: rates }
+
+  it('4 нощувки: плащат се 3', () => {
+    const r = suggestTotalDetailed({ ...input, checkIn: '2027-06-07', checkOut: '2027-06-11' })
+    expect(r.ok && r.total).toBe(225)
+    expect(r.ok && r.promo).toEqual({ label: 'Промоция 4 за 3: −75,00 €', amount: 75 })
+  })
+  it('7 нощувки: взема се по-изгодното "7 за 5"', () => {
+    const r = suggestTotalDetailed({ ...input, checkIn: '2027-06-07', checkOut: '2027-06-14' })
+    expect(r.ok && r.total).toBe(375)
+  })
+  it('9 нощувки: 7 за 5 и 2 по пълна цена', () => {
+    const r = suggestTotalDetailed({ ...input, checkIn: '2027-06-07', checkOut: '2027-06-16' })
+    expect(r.ok && r.total).toBe(9 * 75 - 150)
+  })
+  it('3 нощувки: без промоция', () => {
+    const r = suggestTotalDetailed({ ...input, checkIn: '2027-06-07', checkOut: '2027-06-10' })
+    expect(r.ok && r.total).toBe(225)
+    expect(r.ok && r.promo).toBeUndefined()
+  })
+  it('процент за сезона', () => {
+    const r = suggestTotalDetailed({ ...input, checkIn: '2027-07-12', checkOut: '2027-07-15' })
+    expect(r.ok && r.total).toBe(318.6)
+  })
+  it('ръчно намаление замества промоцията', () => {
+    const r = suggestTotalDetailed({ ...input, discount: 20, checkIn: '2027-06-07', checkOut: '2027-06-11' })
+    expect(r.ok && r.total).toBe(280)
+    expect(r.ok && r.promo).toBeUndefined()
+  })
+  it('престой през два сезона: броят са само нощите на сезона с правилото', () => {
+    // 29.06 и 30.06 са в Нисък (по-малко от 4 нощи), 01.07 няма сезон
+    const r = suggestTotalDetailed({ ...input, checkIn: '2027-06-29', checkOut: '2027-07-01' })
+    expect(r.ok && r.promo).toBeUndefined()
+  })
+})
