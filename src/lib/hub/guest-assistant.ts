@@ -4,7 +4,7 @@ import { addDays, todayInSofia } from './dates'
 import { findAvailability } from './availability'
 import { loadOccupancyMany } from './occupancy-store'
 import type { PricingSeason } from './pricing'
-import { loadSeasonRates, loadSeasons, ratesToMap, toPricingSeason } from './season-store'
+import { loadSeasonRates, loadSeasons, ratesToMap, toPricingSeasons } from './season-store'
 import { sendTelegram } from '../lead-notify'
 import {
   WIDGET_ALT_SHIFT_DAYS, WIDGET_MAX_TOOL_ROUNDS, WIDGET_PROPERTY_SELECT,
@@ -39,7 +39,7 @@ export async function loadHubAssistant(db: SupabaseClient, tenantId: string): Pr
   if (propsRes.error) throw new Error(propsRes.error.message)
   const properties = (propsRes.data ?? []).map(r => widgetPropertyFromRow(r as Record<string, unknown>))
   if (properties.length === 0) return null
-  const seasons = (await loadSeasons(db, tenantId)).map(toPricingSeason)
+  const seasons = (await loadSeasons(db, tenantId)).flatMap(toPricingSeasons)
   const rates = await loadSeasonRates(db, tenantId, properties.map(p => p.id))
   for (const p of properties) p.seasonRates = ratesToMap(rates[p.id])
   const faqs = Array.isArray(profileRes.data?.faqs) ? (profileRes.data.faqs as WidgetFaq[]) : []

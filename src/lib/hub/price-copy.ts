@@ -56,22 +56,28 @@ export function shiftYear(day: string, years: number): string {
   return `${String(y).padStart(4, '0')}-${md}`
 }
 
-export interface SeasonLike { id: string; name: string; startDate: string; endDate: string }
+export interface SeasonLike { id: string; name: string; startDate: string; endDate: string; extra?: { startDate: string; endDate: string }[] }
 export interface SeasonCopyPlan {
-  create: { sourceId: string; name: string; startDate: string; endDate: string }[]
+  create: { sourceId: string; name: string; startDate: string; endDate: string; extra: { startDate: string; endDate: string }[] }[]
   skipped: { name: string; reason: string }[]
 }
 
 /** Сезоните, започващи през fromYear, се пренасят с една година напред; застъпващите се с налични се пропускат. */
 export function planSeasonCopy(seasons: SeasonLike[], fromYear: number): SeasonCopyPlan {
   const plan: SeasonCopyPlan = { create: [], skipped: [] }
-  const taken: { startDate: string; endDate: string; name: string }[] = seasons.map(s => ({ startDate: s.startDate, endDate: s.endDate, name: s.name }))
+  const taken: { startDate: string; endDate: string; name: string }[] = seasons.flatMap(s =>
+    [{ startDate: s.startDate, endDate: s.endDate }, ...(s.extra ?? [])].map(p => ({ startDate: p.startDate, endDate: p.endDate, name: s.name })))
   for (const s of seasons.filter(x => Number(x.startDate.slice(0, 4)) === fromYear)) {
-    const next = { name: s.name, startDate: shiftYear(s.startDate, 1), endDate: shiftYear(s.endDate, 1) }
-    const clash = overlapsExisting(next, taken)
+    const next = {
+      name: s.name, startDate: shiftYear(s.startDate, 1), endDate: shiftYear(s.endDate, 1),
+      extra: (s.extra ?? []).map(p => ({ startDate: shiftYear(p.startDate, 1), endDate: shiftYear(p.endDate, 1) })),
+    }
+    const ranges = [{ startDate: next.startDate, endDate: next.endDate }, ...next.extra]
+    let clash: { name: string } | null = null
+    for (const r of ranges) { clash = overlapsExisting(r, taken); if (clash) break }
     if (clash) { plan.skipped.push({ name: s.name, reason: `застъпва се със „${clash.name}“` }); continue }
     plan.create.push({ sourceId: s.id, ...next })
-    taken.push(next)
+    for (const r of ranges) taken.push({ ...r, name: s.name })
   }
   return plan
 }

@@ -22,6 +22,7 @@ import { Switch } from '@/components/ui/switch'
 import { nightsBetween, todayInSofia } from '@/lib/hub/dates'
 import { formatBg, occupiedNights } from '@/lib/hub/date-range'
 import { suggestTotalDetailed, type PricingSeason } from '@/lib/hub/pricing'
+import { toPricingSeasons, type SeasonWithPeriods } from '@/lib/hub/season-periods'
 import { appendGuestLink, buildGuestMessage } from '@/lib/hub/guest-message'
 import { missingRatesHint, remainingAmount, summaryLines, validateNewReservation } from '@/lib/hub/booking-summary'
 import type { OccupancyItem } from '@/lib/hub/types'
@@ -96,8 +97,7 @@ function Form() {
   useEffect(() => {
     fetch('/api/hub/properties').then(r => r.json()).then(d => setProps(d.properties ?? [])).catch(() => { setProps([]); toast.error('Неуспешно зареждане на имотите') })
     fetch('/api/hub/seasons').then(r => (r.ok ? r.json() : null)).then(d => {
-      setSeasons(((d?.seasons ?? []) as { id: string; name: string; startDate: string; endDate: string }[])
-        .map(s => ({ id: s.id, name: s.name, start: s.startDate, end: s.endDate })))
+      setSeasons(((d?.seasons ?? []) as SeasonWithPeriods[]).flatMap(toPricingSeasons))
     }).catch(() => {})
   }, [])
 

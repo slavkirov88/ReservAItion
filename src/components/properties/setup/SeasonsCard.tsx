@@ -11,6 +11,7 @@ import { dmy, errorOf, type Season } from './shared'
 
 export function SeasonsCard({ seasons, onChanged }: { seasons: Season[]; onChanged: () => void }) {
   const [toDelete, setToDelete] = useState<Season | null>(null)
+  const [addingFor, setAddingFor] = useState<string | null>(null)
   const years = [...new Set(seasons.map(x => Number(x.startDate.slice(0, 4))))].sort((a, b) => a - b)
   const [fromYear, setFromYear] = useState('')
   const [percent, setPercent] = useState('0')
@@ -56,6 +57,33 @@ export function SeasonsCard({ seasons, onChanged }: { seasons: Season[]; onChang
     onChanged()
   }
 
+  async function addPeriod(e: React.FormEvent<HTMLFormElement>, seasonId: string) {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    try {
+      const r = await fetch(`/api/hub/seasons/${encodeURIComponent(seasonId)}/periods`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startDate: String(f.get('startDate') ?? ''), endDate: String(f.get('endDate') ?? '') }),
+      })
+      if (!r.ok) { toast.error(await errorOf(r)); return }
+      toast.success('Периодът е добавен')
+      setAddingFor(null)
+    } catch {
+      toast.error('Грешка при връзката')
+    }
+    onChanged()
+  }
+
+  async function removePeriod(seasonId: string, periodId: string) {
+    try {
+      const r = await fetch(`/api/hub/seasons/${encodeURIComponent(seasonId)}/periods/${encodeURIComponent(periodId)}`, { method: 'DELETE' })
+      if (r.ok) toast.success('Периодът е махнат'); else toast.error(await errorOf(r))
+    } catch {
+      toast.error('Грешка при връзката')
+    }
+    onChanged()
+  }
+
   async function removeSeason(s: Season) {
     try {
       const r = await fetch(`/api/hub/seasons/${encodeURIComponent(s.id)}`, { method: 'DELETE' })
@@ -70,7 +98,7 @@ export function SeasonsCard({ seasons, onChanged }: { seasons: Season[]; onChang
     <Card>
       <CardHeader>
         <CardTitle>Сезони</CardTitle>
-        <CardDescription>Едни дати за всички имоти; цената по сезон се задава във всеки имот. Сезоните не могат да се застъпват.</CardDescription>
+        <CardDescription>Едни дати за всички имоти; цената по сезон се задава във всеки имот. Един сезон може да има няколко периода (напр. юни и септември). Периодите не могат да се застъпват.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {seasons.length === 0 ? (
@@ -78,9 +106,30 @@ export function SeasonsCard({ seasons, onChanged }: { seasons: Season[]; onChang
         ) : (
           <ul className="divide-y rounded-lg border">
             {seasons.map(s => (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                <span><span className="font-medium">{s.name}</span> <span className="text-muted-foreground">{dmy(s.startDate)} - {dmy(s.endDate)}</span></span>
-                <Button variant="destructive" size="sm" onClick={() => setToDelete(s)}>Изтрий</Button>
+              <li key={s.id} className="space-y-2 px-3 py-2 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">{s.name}</span>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setAddingFor(addingFor === s.id ? null : s.id)}>+ Период</Button>
+                    <Button variant="destructive" size="sm" onClick={() => setToDelete(s)}>Изтрий</Button>
+                  </div>
+                </div>
+                <ul className="space-y-1 text-muted-foreground">
+                  <li>{dmy(s.startDate)} - {dmy(s.endDate)}</li>
+                  {(s.extra ?? []).map(x => (
+                    <li key={x.id} className="flex items-center gap-2">
+                      <span>{dmy(x.startDate)} - {dmy(x.endDate)}</span>
+                      <button type="button" className="text-xs text-red-400 hover:underline" onClick={() => removePeriod(s.id, x.id)}>Махни</button>
+                    </li>
+                  ))}
+                </ul>
+                {addingFor === s.id && (
+                  <form className="grid gap-2 sm:grid-cols-[10rem_10rem_auto] sm:items-end" onSubmit={e => addPeriod(e, s.id)}>
+                    <div className="space-y-1.5"><Label htmlFor={`pf-${s.id}`}>От</Label><Input id={`pf-${s.id}`} name="startDate" type="date" required /></div>
+                    <div className="space-y-1.5"><Label htmlFor={`pt-${s.id}`}>До</Label><Input id={`pt-${s.id}`} name="endDate" type="date" required /></div>
+                    <Button type="submit" size="sm">Добави период</Button>
+                  </form>
+                )}
               </li>
             ))}
           </ul>
@@ -102,7 +151,7 @@ export function SeasonsCard({ seasons, onChanged }: { seasons: Season[]; onChang
               {copying ? 'Копирам...' : `Копирай за ${Number(chosenYear) + 1} г.`}
             </Button>
             <p className="text-xs text-muted-foreground sm:col-span-3">
-              Прави същите сезони с година напред и пренася цените по имоти. Напр. 5 прави цените с 5 % по-високи. Сезони, които се застъпват с вече налични, се пропускат.
+              Прави същите сезони (с всички периоди) с година напред и пренася цените по имоти. Напр. 5 прави цените с 5 % по-високи. Сезони, които се застъпват с вече налични, се пропускат.
             </p>
           </div>
         )}

@@ -5,7 +5,7 @@ import { addDays, mondayOf, todayInSofia } from '@/lib/hub/dates'
 import { buildCleaningSchedule } from '@/lib/hub/cleaning'
 import { loadCleaningInputs, loadOccupancy } from '@/lib/hub/occupancy-store'
 import { linkShowsMoney, loadOwnerStatement } from '@/lib/hub/finance-store'
-import { loadSeasons } from '@/lib/hub/season-store'
+import { loadSeasons, seasonPeriods } from '@/lib/hub/season-store'
 import { formatEur } from '@/lib/hub/status'
 import { PrintButton } from '@/components/owner/PrintButton'
 import { buildStatement, fmtDay, ownerPeriods, periodText, pickPeriod, type Statement } from '@/lib/hub/owner-view'
@@ -106,7 +106,7 @@ export default async function SharedPage({ params, searchParams }: {
   })))
   // Пари: само за линк на собственик, само за имотите на линка и неговия наемател.
   const showMoney = linkShowsMoney(link.kind)
-  const periods = showMoney ? ownerPeriods(today, await loadSeasons(db, link.tenant_id as string)) : []
+  const periods = showMoney ? ownerPeriods(today, (await loadSeasons(db, link.tenant_id as string)).flatMap(seasonPeriods)) : []
   const chosen = showMoney ? pickPeriod(periods, period) : null
   const summary = chosen
     ? await loadOwnerStatement(db, link.tenant_id as string, ids.map(id => ({ id, name: names.get(id) ?? '' })), chosen.from, chosen.to)

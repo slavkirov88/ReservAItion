@@ -34,6 +34,11 @@ export async function POST(request: Request) {
       if (error || !data) throw new Error(error?.message ?? 'Неуспешен запис на сезон')
       created++
       const newId = seasonFromRow(data).id
+      if (c.extra.length > 0) {
+        const { error: xErr } = await ctx.db.from('price_season_periods')
+          .insert(c.extra.map(x => ({ tenant_id: ctx.tenantId, season_id: newId, start_date: x.startDate, end_date: x.endDate })))
+        if (xErr) throw new Error(xErr.message)
+      }
       const rows = propertyIds.flatMap(pid => {
         const r = (rates[pid] ?? []).find(x => x.seasonId === c.sourceId)
         if (!r) return []
