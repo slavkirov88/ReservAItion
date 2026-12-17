@@ -125,7 +125,10 @@ export function PricesTab({ p, seasons, others, onSaved }: { p: Prop; seasons: S
                   return (
                     <TableRow key={sea.id}>
                       <TableCell className="font-medium">{sea.name}</TableCell>
-                      <TableCell className="text-muted-foreground">{dmy(sea.startDate)} - {dmy(sea.endDate)}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        <div>{dmy(sea.startDate)} - {dmy(sea.endDate)}</div>
+                        {(sea.extra ?? []).map(x => <div key={x.id}>{dmy(x.startDate)} - {dmy(x.endDate)}</div>)}
+                      </TableCell>
                       <TableCell><UnitInput id={`sr-n-${sea.id}`} aria-label={`${sea.name}: нощна цена`} unit="€" type="number" min={0} step="0.01" className="min-w-24" value={v.nightly} onChange={x => setRate(sea.id, { nightly: x })} /></TableCell>
                       <TableCell><UnitInput id={`sr-w-${sea.id}`} aria-label={`${sea.name}: цена за уикенд`} unit="€" type="number" min={0} step="0.01" className="min-w-24" value={v.weekend} onChange={x => setRate(sea.id, { weekend: x })} /></TableCell>
                     </TableRow>
