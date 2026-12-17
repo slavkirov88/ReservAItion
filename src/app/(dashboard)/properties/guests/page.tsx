@@ -14,7 +14,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { STAGE_LABEL, type Stage } from '@/lib/crm/guest-body'
 import { dmy } from '@/components/properties/setup/shared'
 
-type Row = { id: string; name: string; phone: string; email: string; stage: Stage; stays: number; nights: number; paid: number; last: string | null }
+type Row = { id: string; name: string; phone: string; email: string; stage: Stage; stays: number; nights: number; paid: number; last: string | null; created_at?: string | null }
+
+const SOFIA = new Intl.DateTimeFormat('bg-BG', { timeZone: 'Europe/Sofia', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+const inquiredAt = (iso?: string | null) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : SOFIA.format(d).replace(' г.', '').replace(',', '')
+}
 
 const newReservationHref = (g: { name: string; phone: string }) =>
   `/properties/new?name=${encodeURIComponent(g.name)}&phone=${encodeURIComponent(g.phone)}`
@@ -34,6 +41,16 @@ export default function GuestsPage() {
     if (!r.ok) { toast.error(d.error ?? `Грешка ${r.status}`); return }
     toast.success('Гостът е добавен')
     router.push(`/properties/guests/${d.id}`)
+  }
+
+  async function remove(g: Row) {
+    const label = g.name || g.phone || g.email || 'този гост'
+    const extra = g.stays > 0 ? ' Резервациите му остават, но вече няма да са свързани с него.' : ''
+    if (!window.confirm(`Да изтрия ли „${label}“ завинаги?${extra}`)) return
+    const r = await fetch(`/api/hub/guests/${g.id}`, { method: 'DELETE' })
+    if (!r.ok) { const d = await r.json().catch(() => ({})); toast.error(d.error ?? `Грешка ${r.status}`); return }
+    setRows(rs => (rs ? rs.filter(x => x.id !== g.id) : rs))
+    toast.success('Гостът е изтрит')
   }
 
   useEffect(() => {
@@ -77,12 +94,14 @@ export default function GuestsPage() {
               <Link href={`/properties/guests/${g.id}`} className="min-w-0 flex-1 basis-48">
                 <div className="truncate font-medium">{g.name || 'Без име'}</div>
                 <div className="truncate text-sm text-muted-foreground">{g.phone || g.email || 'Без телефон'}</div>
+                {inquiredAt(g.created_at) && <div className="truncate text-xs text-muted-foreground">Запитване: {inquiredAt(g.created_at)}</div>}
               </Link>
               <div className="text-sm text-muted-foreground">
                 {g.stays > 0 ? <>{g.stays}× · {g.nights} нощ. · <Money value={g.paid} />{g.last ? ` · ${dmy(g.last)}` : ''}</> : 'Още без престой'}
               </div>
               <Badge variant="outline">{STAGE_LABEL[g.stage]}</Badge>
               <Link href={newReservationHref(g)} className={buttonVariants({ variant: 'outline', size: 'sm' })}>Нова резервация</Link>
+              <Button type="button" variant="outline" size="sm" className="text-red-400" onClick={() => remove(g)}>Изтрий</Button>
             </li>
           ))}
         </ul>
