@@ -152,9 +152,13 @@ function Form() {
   const shortStay = prop?.minStay != null && nights > 0 && nights < prop.minStay
   const totalNum = numOrNull(total)
   const paidNum = numOrNull(paid)
-  const remaining = remainingAmount(totalNum, paidNum)
+  // Една група с общо плащане: „остава“ се смята върху сумата за всички апартаменти, не само за първия.
+  const grouped = extras.length > 0 && onePayer
+  const allTotals = [totalNum, ...extras.map(extraTotal)]
+  const payTotal = grouped ? (allTotals.every(v => v != null) ? allTotals.reduce<number>((a, v) => a + (v ?? 0), 0) : null) : totalNum
+  const remaining = remainingAmount(payTotal, grouped ? null : paidNum)
   const depositNum = deposit !== '' ? numOrNull(deposit) : null
-  const afterDeposit = paidNum == null ? remainingAmount(totalNum, depositNum) : null
+  const afterDeposit = grouped || paidNum == null ? remainingAmount(payTotal, depositNum) : null
   const lines = suggestion && !totalTouched ? summaryLines(suggestion.lines) : []
 
   function clearError(k: string) { setErrors(e => { if (!(k in e)) return e; const n = { ...e }; delete n[k]; return n }) }
@@ -435,7 +439,7 @@ function Form() {
                 <Field id="total" label={`Обща сума${who} (€)`} hint={!totalTouched && suggestion ? suggestion.description : undefined}>
                   <Input id="total" type="number" inputMode="decimal" min={0} step="0.01" value={total} onChange={e => { setTotal(e.target.value); setTotalTouched(e.target.value !== '') }} />
                 </Field>
-                <Field id="paid" label={`Платено${who} (€)`}><Input id="paid" type="number" inputMode="decimal" min={0} step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></Field>
+                {!grouped && <Field id="paid" label={`Платено${who} (€)`}><Input id="paid" type="number" inputMode="decimal" min={0} step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></Field>}
               </div>
               {missingNights > 0 && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-sm text-amber-300">{missingRatesHint(missingNights)}</p>}
               <fieldset className="space-y-2">
@@ -485,10 +489,10 @@ function Form() {
                 )}
               </div>
             )}
-            {(paidNum != null || deposit !== '') && (
+            {((paidNum != null && !grouped) || deposit !== '') && (
               <dl className="space-y-1">
                 {deposit !== '' && <div className="flex justify-between"><dt className="text-muted-foreground">Капаро</dt><dd><Money value={numOrNull(deposit)} /></dd></div>}
-                {paidNum != null && <div className="flex justify-between"><dt className="text-muted-foreground">Платено</dt><dd><Money value={paidNum} /></dd></div>}
+                {paidNum != null && !grouped && <div className="flex justify-between"><dt className="text-muted-foreground">Платено</dt><dd><Money value={paidNum} /></dd></div>}
               </dl>
             )}
             {afterDeposit != null && <div className="flex justify-between"><span className="text-muted-foreground">Остава след капаро</span><Money value={afterDeposit} className="font-medium" /></div>}
