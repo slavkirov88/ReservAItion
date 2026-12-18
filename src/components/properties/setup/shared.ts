@@ -23,8 +23,17 @@ export async function errorOf(r: Response): Promise<string> {
   try { return (await r.json()).error ?? `Грешка ${r.status}` } catch { return `Грешка ${r.status}` }
 }
 
-export function copyText(text: string): Promise<boolean> {
-  return navigator.clipboard.writeText(text).then(() => true, () => false)
+/** Копира в клипборда; ако браузърът откаже (загубен фокус след мрежова заявка), пробва стария начин с textarea. */
+export async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true } catch { /* пробваме по-долу */ }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'
+    document.body.appendChild(ta); ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
+  } catch { return false }
 }
 
 /** Изпраща JSON; връща null при успех или текст на грешката. */
