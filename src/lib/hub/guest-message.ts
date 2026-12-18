@@ -1,4 +1,5 @@
 import { nightsBetween } from './dates'
+import { greeting } from './first-name'
 import { formatEur } from './status'
 
 export interface GuestMessageInput {
@@ -21,7 +22,7 @@ export function buildGuestMessage(i: GuestMessageInput): string {
   const nights = nightsBetween(i.checkIn, i.checkOut)
   const nightsText = nights === 1 ? '1 нощувка' : `${nights} нощувки`
   const lines = [
-    `Здравейте, ${i.guestName}!`,
+    greeting(i.guestName),
     i.status === 'hold' ? 'Задържах датите за вас.' : 'С удоволствие потвърждавам резервацията ви.',
     '',
     `Имот: ${i.propertyName}${i.city ? `, ${i.city}` : ''}`,

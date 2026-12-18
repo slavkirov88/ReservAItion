@@ -1,4 +1,5 @@
 import { nightsBetween } from './dates'
+import { greeting } from './first-name'
 
 export const HOLD_HOURS = 24
 const H = 3_600_000
@@ -32,7 +33,7 @@ export function depositMessage(p: {
   const nightsText = nights === 1 ? '1 нощувка' : `${nights} нощувки`
   const amount = p.amount != null ? `${p.amount} €` : 'уговореното капаро'
   return [
-    `Здравейте, ${p.guestName}!`,
+    greeting(p.guestName),
     `Запазих ${p.property} за ${p.checkIn} до ${p.checkOut} (${nightsText}).`,
     `За потвърждение е нужно капаро ${amount} до ${sofia(p.expiresAt)} часа.`,
     `Банкова сметка: ${p.iban}${p.bankName ? ` (${p.bankName})` : ''}, получател ${p.company}. Основание: ${p.checkIn}.`,
