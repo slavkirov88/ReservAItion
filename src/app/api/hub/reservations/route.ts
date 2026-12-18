@@ -67,7 +67,7 @@ export async function POST(request: Request) {
 
   const near = nightsBetween(todayInSofia(), b.checkIn) <= 14
   try {
-    await sendTelegram(isHold ? 'Задържана резервация (24 ч)' : 'Нова потвърдена резервация', {
+    await sendTelegram(isHold ? 'Задържана резервация (48 ч)' : 'Нова потвърдена резервация', {
       Имот: String(property.name), Гост: b.guestName, Дати: `${b.checkIn} до ${b.checkOut}`,
       ...(near ? { Действие: 'Дати наближават: натисни „Import now" в Booking и „Refresh" в Airbnb за този имот.' } : {}),
     }, { url: reservationUrl(res.id), label: 'Отвори резервацията' })

@@ -36,7 +36,7 @@ type PropOption = {
 
 type Mode = 'hold' | 'confirmed'
 const MODES: { value: Mode; title: string; hint: string }[] = [
-  { value: 'hold', title: 'Запитване (задържане 24 ч)', hint: 'Датите се пазят 24 часа, докато гостът плати капаро.' },
+  { value: 'hold', title: 'Запитване (задържане 48 ч)', hint: 'Датите се пазят 48 часа, докато гостът плати капаро.' },
   { value: 'confirmed', title: 'Потвърдена', hint: 'Резервацията е сигурна веднага, датите са блокирани.' },
 ]
 
@@ -181,7 +181,7 @@ function Form() {
         <PageHeader title="Нова резервация" />
         <Card className="max-w-xl">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-emerald-300" />{saved.mode === 'hold' ? 'Датите са задържани за 24 часа' : 'Резервацията е потвърдена'}</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-emerald-300" />{saved.mode === 'hold' ? 'Датите са задържани за 48 часа' : 'Резервацията е потвърдена'}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
