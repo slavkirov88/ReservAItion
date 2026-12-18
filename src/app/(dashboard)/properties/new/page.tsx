@@ -141,6 +141,14 @@ function Form() {
     return out
   }, [extras, props, checkIn, checkOut, seasons])
   const extraTotal = (e: Extra): number | null => (e.touched ? numOrNull(e.total) : extraQuotes[e.key] ?? null)
+  /** Смяна на намалението: с цена от системата се смята наново; при ръчна сума без цена в системата намалението се прилага върху нея. */
+  const discountPatch = (oldD: string, newD: string, hasAuto: boolean, touched: boolean, total: string) => {
+    if (hasAuto) return { discount: newD, touched: false, total: '' }
+    const cur = numOrNull(total)
+    if (!touched || cur == null) return { discount: newD, touched, total }
+    const next = Math.max(0, Math.round((cur + (numOrNull(oldD) ?? 0) - (numOrNull(newD) ?? 0)) * 100) / 100)
+    return { discount: newD, touched, total: String(next) }
+  }
   const updateExtra = (key: string, patch: Partial<Extra>) => setExtras(list => list.map(e => (e.key === key ? { ...e, ...patch } : e)))
   const addExtra = () => setExtras(list => (list.length >= MAX_EXTRAS ? list : [...list, { key: Math.random().toString(36).slice(2), propertyId: '', adults: '2', children: '0', cot: false, pet: false, towels: '0', sheets: '0', discount: '', paid: '', note: '', total: '', touched: false, deposit: '' }]))
   const takenIds = new Set([propertyId, ...extras.map(e => e.propertyId)].filter(Boolean))
@@ -374,7 +382,7 @@ function Form() {
                     </Field>
                     <Button type="button" variant="outline" size="icon" aria-label="Махни апартамента" onClick={() => setExtras(list => list.filter(x => x.key !== e.key))}><Trash2 className="h-4 w-4" /></Button>
                     <div className="grid gap-3 sm:col-span-full sm:grid-cols-4">
-                      <Field id={`xdc-${e.key}`} label="Намаление (€)"><Input id={`xdc-${e.key}`} type="number" inputMode="decimal" min={0} step="0.01" value={e.discount} onChange={ev => updateExtra(e.key, { discount: ev.target.value, touched: false, total: '' })} /></Field>
+                      <Field id={`xdc-${e.key}`} label="Намаление (€)"><Input id={`xdc-${e.key}`} type="number" inputMode="decimal" min={0} step="0.01" value={e.discount} onChange={ev => updateExtra(e.key, discountPatch(e.discount, ev.target.value, sugg != null, e.touched, e.total))} /></Field>
                       <Field id={`xtw-${e.key}`} label="Допълнителни кърпи"><Input id={`xtw-${e.key}`} type="number" inputMode="numeric" min={0} value={e.towels} onChange={ev => updateExtra(e.key, { towels: ev.target.value })} /></Field>
                       <Field id={`xsh-${e.key}`} label="Допълнителни чаршафи"><Input id={`xsh-${e.key}`} type="number" inputMode="numeric" min={0} value={e.sheets} onChange={ev => updateExtra(e.key, { sheets: ev.target.value })} /></Field>
                       {!onePayer && <Field id={`xd-${e.key}`} label="Капаро (€)"><Input id={`xd-${e.key}`} type="number" inputMode="decimal" min={0} value={e.deposit} onChange={ev => updateExtra(e.key, { deposit: ev.target.value })} /></Field>}
@@ -434,7 +442,10 @@ function Form() {
             <CardHeader><CardTitle>Цена и плащане</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field id="discount" label={`Намаление${who} (€)`}><Input id="discount" type="number" inputMode="decimal" min={0} step="0.01" value={discount} onChange={e => { setDiscount(e.target.value); setTotalTouched(false) }} /></Field>
+                <Field id="discount" label={`Намаление${who} (€)`}><Input id="discount" type="number" inputMode="decimal" min={0} step="0.01" value={discount} onChange={e => {
+                  const p = discountPatch(discount, e.target.value, suggestion != null, totalTouched, total)
+                  setDiscount(p.discount); setTotalTouched(p.touched); setTotal(p.total)
+                }} /></Field>
                 <Field id="deposit" label={extras.length > 0 ? (onePayer ? 'Капаро за всички апартаменти (€)' : `Капаро${who} (€)`) : 'Капаро (€)'}><Input id="deposit" type="number" inputMode="decimal" min={0} value={deposit} onChange={e => setDeposit(e.target.value)} /></Field>
                 <Field id="total" label={`Обща сума${who} (€)`} hint={!totalTouched && suggestion ? suggestion.description : undefined}>
                   <Input id="total" type="number" inputMode="decimal" min={0} step="0.01" value={total} onChange={e => { setTotal(e.target.value); setTotalTouched(e.target.value !== '') }} />
