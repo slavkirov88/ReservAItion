@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const rawDays = Number(url.searchParams.get('days') || 42)
   const days = Math.min(Math.max(Number.isFinite(rawDays) ? Math.floor(rawDays) : 42, 1), 120)
 
-  const { data: properties, error } = await ctx.db.from('properties').select('id, name, group_label').eq('active', true).order('name')
+  const { data: properties, error } = await ctx.db.from('properties').select('id, name, group_label, city, building').eq('active', true).order('name')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const end = addDays(from, days)
