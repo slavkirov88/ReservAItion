@@ -21,6 +21,7 @@ const schema = z.object({
   depositAmount: money.nullable().optional(),
   paidAmount: money.optional(),
   discountAmount: money.nullable().optional(),
+  holdUntil: day.optional(),
 }).strict()
 
 export type ReservationUpdate = z.infer<typeof schema>
