@@ -21,9 +21,19 @@ import { todayInSofia } from '@/lib/hub/dates'
 import type { PricingSeason } from '@/lib/hub/pricing'
 import { toPricingSeasons, type SeasonWithPeriods } from '@/lib/hub/season-periods'
 import type { OccupancyItem } from '@/lib/hub/types'
+import { ALL, NO_FILTER, buildingOptions, cityOptions, filterProperties, sanitizeFilter, type PropertyFilter } from '@/lib/hub/property-filter'
 import { cn } from '@/lib/utils'
 
-type Data = { from: string; days: number; properties: { id: string; name: string }[]; items: Record<string, OccupancyItem[]> }
+type Data = { from: string; days: number; properties: { id: string; name: string; city?: string | null; building?: string | null }[]; items: Record<string, OccupancyItem[]> }
+
+const FILTER_KEY = 'hub.calendar.filter'
+function savedFilter(): PropertyFilter {
+  if (typeof window === 'undefined') return NO_FILTER
+  try {
+    const v = JSON.parse(window.localStorage.getItem(FILTER_KEY) ?? 'null') as Partial<PropertyFilter> | null
+    return { city: typeof v?.city === 'string' ? v.city : ALL, building: typeof v?.building === 'string' ? v.building : ALL }
+  } catch { return NO_FILTER }
+}
 
 export default function CalendarPage() {
   const router = useRouter()
@@ -35,6 +45,11 @@ export default function CalendarPage() {
   const [ym, setYm] = useState({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) })
   const [view, setView] = useState<'all' | 'one'>('all')
   const [oneId, setOneId] = useState('')
+  const [filter, setFilterState] = useState<PropertyFilter>(savedFilter)
+  const setFilter = (f: PropertyFilter) => {
+    setFilterState(f)
+    try { window.localStorage.setItem(FILTER_KEY, JSON.stringify(f)) } catch { /* без памет */ }
+  }
   const [properties, setProperties] = useState<HubProperty[]>([])
   const [seasons, setSeasons] = useState<PricingSeason[]>([])
   const [cleaningProp, setCleaningProp] = useState('')
@@ -107,9 +122,15 @@ export default function CalendarPage() {
       </div>
     )
   }
-  const selectedOne = data.properties.some(p => p.id === oneId) ? oneId : (data.properties[0]?.id ?? '')
-  const oneItems = data.properties.map(p => ({ value: p.id, label: p.name }))
-  const cleaningValue = data.properties.some(p => p.id === cleaningProp) ? cleaningProp : (data.properties[0]?.id ?? '')
+  const flt = sanitizeFilter(data.properties, filter)
+  const visible = filterProperties(data.properties, flt)
+  const cities = cityOptions(data.properties)
+  const buildings = buildingOptions(data.properties, flt.city)
+  const cityItems = [{ value: ALL, label: 'Всички градове' }, ...cities]
+  const buildingItems = [{ value: ALL, label: 'Всички сгради' }, ...buildings]
+  const selectedOne = visible.some(p => p.id === oneId) ? oneId : (visible[0]?.id ?? '')
+  const oneItems = visible.map(p => ({ value: p.id, label: p.name }))
+  const cleaningValue = visible.some(p => p.id === cleaningProp) ? cleaningProp : (visible[0]?.id ?? '')
   const select = (p: { id: string; name: string }, item: OccupancyItem) => setSel({ propertyId: p.id, propertyName: p.name, item })
 
   return (
@@ -118,10 +139,33 @@ export default function CalendarPage() {
       {header}
       {data.properties.length === 0 && <EmptyState title="Още няма имоти" hint="Добави ги в „Имоти и линкове“." action={{ label: 'Към имотите', href: '/properties/setup' }} />}
       {loadError && <p role="alert" className="text-sm text-red-400">{loadError}</p>}
+      {(cities.length > 1 || buildings.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Филтър на имотите">
+          {cities.length > 1 && (
+            <Select value={flt.city} onValueChange={v => setFilter({ city: v ?? ALL, building: ALL })} items={cityItems}>
+              <SelectTrigger aria-label="Град" className="w-full sm:w-52"><SelectValue /></SelectTrigger>
+              <SelectContent>{cityItems.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+            </Select>
+          )}
+          {buildings.length > 0 && (
+            <Select value={flt.building} onValueChange={v => setFilter({ city: flt.city, building: v ?? ALL })} items={buildingItems}>
+              <SelectTrigger aria-label="Сграда" className="w-full sm:w-52"><SelectValue /></SelectTrigger>
+              <SelectContent>{buildingItems.map(b => <SelectItem key={b.value} value={b.value}>{b.label}</SelectItem>)}</SelectContent>
+            </Select>
+          )}
+          {(flt.city !== ALL || flt.building !== ALL) && (
+            <>
+              <span className="text-sm text-muted-foreground">{visible.length} от {data.properties.length} имота</span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setFilter(NO_FILTER)}>Покажи всички</Button>
+            </>
+          )}
+        </div>
+      )}
       <CalendarLegend />
+      {data.properties.length > 0 && visible.length === 0 && <EmptyState title="Няма имоти за този филтър" hint="Избери друг град или сграда." />}
       {view === 'all' ? (
         <CalendarGrid
-          from={data.from} days={data.days} properties={data.properties} items={data.items} today={today}
+          from={data.from} days={data.days} properties={visible} items={data.items} today={today}
           onFree={(pid, day) => router.push(`/properties/new?property=${pid}&date=${day}`)}
           onItem={(propertyId, item) => select(data.properties.find(p => p.id === propertyId) ?? { id: propertyId, name: 'Имот' }, item)}
         />
@@ -143,7 +187,7 @@ export default function CalendarPage() {
 
       <CalendarSheet sel={sel} ctx={ctx} onClose={() => setSel(null)} onChanged={() => setVersion(v => v + 1)} />
 
-      {data.properties.length > 0 && (
+      {visible.length > 0 && (
         <Card className="max-w-xl">
           <CardHeader><CardTitle>Добави допълнително почистване</CardTitle></CardHeader>
           <CardContent>
