@@ -8,6 +8,9 @@ import { contentFromDb } from '@/lib/hub/guest-page-content'
 import { buildGuestView, chooseLang } from '@/lib/hub/guest-page-view'
 import { guestText } from '@/lib/hub/guest-i18n'
 import { isGuestToken } from '@/lib/hub/guest-token'
+import { pickDepositAccount, depositAccountKey } from '@/lib/hub/bank-account'
+import { paymentCodeOf } from '@/lib/hub/payment-code'
+import { CopyField } from '@/components/guest/CopyField'
 import { loadGuestStay, stayColumn } from '@/lib/hub/guest-stay'
 import { ESTI_GUEST_COLUMNS, countryOptions, monthNames, personFromRow } from '@/lib/hub/esti-guest'
 import { estiCleared } from '@/lib/hub/esti-status'
@@ -87,8 +90,22 @@ export default async function GuestPage({ params, searchParams }: {
   const stay = await loadGuestStay(db, token)
   if (!stay) notFound()
 
-  const { data: prop } = await db.from('properties').select('name, city, building, esti_enabled').eq('id', stay.propertyId).eq('tenant_id', stay.tenantId).maybeSingle()
+  const { data: prop } = await db.from('properties').select('name, city, building, esti_enabled, deposit_account').eq('id', stay.propertyId).eq('tenant_id', stay.tenantId).maybeSingle()
   const { data: page } = await db.from('property_guest_pages').select('content, content_en').eq('property_id', stay.propertyId).eq('tenant_id', stay.tenantId).maybeSingle()
+  // Банкови данни за капарото: само докато резервацията е задържана и е директна.
+  let pay: { iban: string; bankName: string; company: string; code: string } | null = null
+  if (stay.kind === 'reservation' && stay.status === 'hold') {
+    const { data: tn } = await db.from('tenants').select('business_name, bank_iban, bank_name, company_name, alt_bank_iban, alt_bank_name, alt_company_name').eq('id', stay.tenantId).maybeSingle()
+    if (tn) {
+      const acc = pickDepositAccount({
+        business_name: String(tn.business_name ?? ''), bank_iban: tn.bank_iban, bank_name: tn.bank_name, company_name: tn.company_name,
+        alt_bank_iban: tn.alt_bank_iban, alt_bank_name: tn.alt_bank_name, alt_company_name: tn.alt_company_name,
+      }, depositAccountKey(prop?.deposit_account))
+      // Кодът за плащане е по избор (миграция 035): липсваща колона не бива да чупи страницата.
+      const { data: pc } = await db.from('properties').select('payment_code').eq('id', stay.propertyId).eq('tenant_id', stay.tenantId).maybeSingle()
+      pay = { iban: acc.iban, bankName: acc.bankName, company: acc.company, code: paymentCodeOf(String(prop?.name ?? ''), (pc?.payment_code as string | null | undefined) ?? null) }
+    }
+  }
   const estiRequired = prop?.esti_enabled === true
   const { data: estiRows } = estiRequired
     ? await db.from('esti_guests').select(ESTI_GUEST_COLUMNS).eq(stayColumn(stay.kind), stay.id).eq('tenant_id', stay.tenantId).order('position')
@@ -181,7 +198,16 @@ export default async function GuestPage({ params, searchParams }: {
       {!view.confirmed && (
         <Section title={t.holdTitle}>
           {holdUntil && <Row label={t.holdUntil} value={holdUntil} />}
+          {stay.depositAmount != null && <Row label={t.depositDue} value={formatEur(stay.depositAmount)} />}
           <Text>{t.holdHint}</Text>
+          {pay && (
+            <div className="space-y-2 pt-1">
+              <CopyField label={`${t.iban}${pay.bankName ? ` (${pay.bankName})` : ''}`} value={pay.iban} />
+              <p className="text-sm text-zinc-400">{t.recipient}: <span className="text-zinc-200">{pay.company}</span></p>
+              {pay.code && <CopyField label={t.reference} value={pay.code} />}
+              <p className="text-xs text-zinc-500">{t.referenceHint}</p>
+            </div>
+          )}
         </Section>
       )}
 
