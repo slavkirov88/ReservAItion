@@ -109,6 +109,8 @@ function Form() {
 
   const prop = props?.find(p => p.id === propertyId)
   const petsAllowed = prop?.petsAllowed === true
+  /** Когато апартаментите са няколко, всяко поле на първия носи името му. */
+  const who = extras.length > 0 && prop ? ` · ${prop.name}` : ''
   const discountNum = numOrNull(discount)
   const quote = useMemo(() => {
     if (!prop || !checkIn || !checkOut) return null
@@ -348,11 +350,12 @@ function Form() {
             <CardHeader><CardTitle>Още апартаменти</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               {extras.length === 0 && <p className="text-sm text-muted-foreground">Ако гостът взема няколко апартамента със същите дати, добави ги тук.</p>}
-              {extras.map(e => {
+              {extras.map((e, idx) => {
                 const options = (props ?? []).filter(x => x.id === e.propertyId || !takenIds.has(x.id)).map(x => ({ value: x.id, label: x.name }))
                 const sugg = extraQuotes[e.key]
                 return (
-                  <div key={e.key} className="grid items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_5rem_5rem_8rem_auto]">
+                  <div key={e.key} className="grid items-end gap-3 rounded-lg border border-primary/30 bg-muted/20 p-3 sm:grid-cols-[minmax(0,1fr)_5rem_5rem_8rem_auto]">
+                    <div className="sm:col-span-full"><span className="rounded-full bg-primary/15 px-3 py-1 text-sm font-semibold">{e.propertyId ? nameOf(e.propertyId) : `Апартамент ${idx + 2}`}</span><span className="ml-2 text-xs text-muted-foreground">всичко в този блок е само за него</span></div>
                     <Field id={`xp-${e.key}`} label="Апартамент">
                       <Select value={e.propertyId || null} onValueChange={v => updateExtra(e.key, { propertyId: v ?? '' })} items={options}>
                         <SelectTrigger id={`xp-${e.key}`} className="w-full"><SelectValue placeholder="Избери апартамент" /></SelectTrigger>
@@ -399,6 +402,7 @@ function Form() {
           <Card>
             <CardHeader><CardTitle>Гост</CardTitle></CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
+              {extras.length > 0 && <p className="rounded-lg bg-muted/40 p-2 text-sm text-muted-foreground sm:col-span-2">Възрастни, деца, кърпи, кошара и бележка тук са за <b>{prop?.name ?? 'първия апартамент'}</b>. За всеки друг апартамент са в картата „Още апартаменти“.</p>}
               <Field id="guestName" label="Име">
                 <Input id="guestName" value={guestName} onChange={e => { setGuestName(e.target.value); setPicked(false); clearError('guestName') }} aria-invalid={inv('guestName')} autoComplete="off" />
                 {err('guestName')}
@@ -409,15 +413,15 @@ function Form() {
                 {err('guestPhone')}
                 <GuestSuggest hidden={picked} query={guestPhone} onPick={g => { setPicked(true); setGuestName(g.name); setGuestPhone(g.phone); clearError('guestName'); clearError('guestPhone') }} />
               </Field>
-              <Field id="adults" label="Възрастни">
+              <Field id="adults" label={`Възрастни${who}`}>
                 <Input id="adults" type="number" inputMode="numeric" min={1} max={30} value={adults} onChange={e => { setAdults(e.target.value); clearError('adults') }} aria-invalid={inv('adults')} />
                 {err('adults')}
               </Field>
-              <Field id="children" label="Деца"><Input id="children" type="number" inputMode="numeric" min={0} value={children} onChange={e => setChildren(e.target.value)} /></Field>
-              <Field id="towels" label="Допълнителни кърпи"><Input id="towels" type="number" inputMode="numeric" min={0} value={towels} onChange={e => setTowels(e.target.value)} /></Field>
-              <Field id="sheets" label="Допълнителни чаршафи"><Input id="sheets" type="number" inputMode="numeric" min={0} value={sheets} onChange={e => setSheets(e.target.value)} /></Field>
-              <div className="flex items-center gap-3"><Switch id="cot" checked={cot} onCheckedChange={setCot} /><Label htmlFor="cot">Кошара</Label></div>
-              {petsAllowed && <div className="flex items-center gap-3"><Switch id="hasPet" checked={hasPet} onCheckedChange={setHasPet} /><Label htmlFor="hasPet">Домашен любимец</Label></div>}
+              <Field id="children" label={`Деца${who}`}><Input id="children" type="number" inputMode="numeric" min={0} value={children} onChange={e => setChildren(e.target.value)} /></Field>
+              <Field id="towels" label={`Допълнителни кърпи${who}`}><Input id="towels" type="number" inputMode="numeric" min={0} value={towels} onChange={e => setTowels(e.target.value)} /></Field>
+              <Field id="sheets" label={`Допълнителни чаршафи${who}`}><Input id="sheets" type="number" inputMode="numeric" min={0} value={sheets} onChange={e => setSheets(e.target.value)} /></Field>
+              <div className="flex items-center gap-3"><Switch id="cot" checked={cot} onCheckedChange={setCot} /><Label htmlFor="cot">{`Кошара${who}`}</Label></div>
+              {petsAllowed && <div className="flex items-center gap-3"><Switch id="hasPet" checked={hasPet} onCheckedChange={setHasPet} /><Label htmlFor="hasPet">{`Домашен любимец${who}`}</Label></div>}
               <Field id="note" label={extras.length > 0 ? `Бележка за чистачката (${prop?.name ?? 'първия апартамент'})` : 'Бележка за чистачката'} wide><Input id="note" value={note} onChange={e => setNote(e.target.value)} maxLength={500} /></Field>
             </CardContent>
           </Card>
@@ -426,12 +430,12 @@ function Form() {
             <CardHeader><CardTitle>Цена и плащане</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field id="discount" label="Намаление (€)"><Input id="discount" type="number" inputMode="decimal" min={0} step="0.01" value={discount} onChange={e => setDiscount(e.target.value)} /></Field>
-                <Field id="deposit" label="Капаро (€)"><Input id="deposit" type="number" inputMode="decimal" min={0} value={deposit} onChange={e => setDeposit(e.target.value)} /></Field>
-                <Field id="total" label="Обща сума (€)" hint={!totalTouched && suggestion ? suggestion.description : undefined}>
+                <Field id="discount" label={`Намаление${who} (€)`}><Input id="discount" type="number" inputMode="decimal" min={0} step="0.01" value={discount} onChange={e => setDiscount(e.target.value)} /></Field>
+                <Field id="deposit" label={extras.length > 0 ? (onePayer ? 'Капаро за всички апартаменти (€)' : `Капаро${who} (€)`) : 'Капаро (€)'}><Input id="deposit" type="number" inputMode="decimal" min={0} value={deposit} onChange={e => setDeposit(e.target.value)} /></Field>
+                <Field id="total" label={`Обща сума${who} (€)`} hint={!totalTouched && suggestion ? suggestion.description : undefined}>
                   <Input id="total" type="number" inputMode="decimal" min={0} step="0.01" value={total} onChange={e => { setTotal(e.target.value); setTotalTouched(e.target.value !== '') }} />
                 </Field>
-                <Field id="paid" label="Платено (€)"><Input id="paid" type="number" inputMode="decimal" min={0} step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></Field>
+                <Field id="paid" label={`Платено${who} (€)`}><Input id="paid" type="number" inputMode="decimal" min={0} step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></Field>
               </div>
               {missingNights > 0 && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-sm text-amber-300">{missingRatesHint(missingNights)}</p>}
               <fieldset className="space-y-2">
