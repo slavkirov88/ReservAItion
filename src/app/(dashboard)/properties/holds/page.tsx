@@ -103,7 +103,7 @@ export default function HoldsPage() {
         </div>
       )}
       {holds !== null && holds.length === 0 && !error && (
-        <EmptyState title="Няма задържани резервации" hint="Нова резервация в режим „Запитване“ се появява тук за 24 часа." action={{ label: 'Нова резервация', href: '/properties/new' }} />
+        <EmptyState title="Няма задържани резервации" hint="Нова резервация в режим „Запитване“ се появява тук за 48 часа." action={{ label: 'Нова резервация', href: '/properties/new' }} />
       )}
       {holds?.map(h => {
         const cd = holdCountdown(h.hold_expires_at, new Date(now))

@@ -1,6 +1,6 @@
 import { nightsBetween } from './dates'
 
-export const HOLD_HOURS = 24
+export const HOLD_HOURS = 48
 const H = 3_600_000
 
 export function holdExpiresAt(now: Date): string {
@@ -9,12 +9,12 @@ export function holdExpiresAt(now: Date): string {
 export function isExpired(expiresAt: string, now: Date): boolean {
   return Date.parse(expiresAt) <= now.getTime()
 }
-/** Връща кой етап да се изпрати (1 = на 12-ия час, 2 = на 22-рия) или null. */
+/** Връща кой етап да се изпрати (1 = остават 24 ч, 2 = остават 2 ч) или null. */
 export function reminderToSend(expiresAt: string, now: Date, stage: number): 1 | 2 | null {
   const left = Date.parse(expiresAt) - now.getTime()
   if (left <= 0) return null
   if (left <= 2 * H && stage < 2) return 2
-  if (left <= 12 * H && stage < 1) return 1
+  if (left <= 24 * H && stage < 1) return 1
   return null
 }
 
