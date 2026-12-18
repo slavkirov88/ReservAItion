@@ -43,7 +43,7 @@ const MODES: { value: Mode; title: string; hint: string }[] = [
 type SavedPart = { id: string; propertyName: string; text: string }
 /** group = един общ линк за всички апартаменти; separate = по една резервация с отделно съобщение; single = един апартамент. */
 type Saved = { kind: 'single' | 'group' | 'separate'; parts: SavedPart[]; link: string | null; text: string; mode: Mode; propertyName: string; checkIn: string; checkOut: string; at: string }
-type Extra = { key: string; propertyId: string; adults: string; total: string; touched: boolean; deposit: string }
+type Extra = { key: string; propertyId: string; adults: string; children: string; total: string; touched: boolean; deposit: string }
 const MAX_EXTRAS = 4
 
 async function errorOf(r: Response): Promise<string> {
@@ -140,7 +140,7 @@ function Form() {
   }, [extras, props, checkIn, checkOut, seasons])
   const extraTotal = (e: Extra): number | null => (e.touched ? numOrNull(e.total) : extraQuotes[e.key] ?? null)
   const updateExtra = (key: string, patch: Partial<Extra>) => setExtras(list => list.map(e => (e.key === key ? { ...e, ...patch } : e)))
-  const addExtra = () => setExtras(list => (list.length >= MAX_EXTRAS ? list : [...list, { key: Math.random().toString(36).slice(2), propertyId: '', adults: '2', total: '', touched: false, deposit: '' }]))
+  const addExtra = () => setExtras(list => (list.length >= MAX_EXTRAS ? list : [...list, { key: Math.random().toString(36).slice(2), propertyId: '', adults: '2', children: '0', total: '', touched: false, deposit: '' }]))
   const takenIds = new Set([propertyId, ...extras.map(e => e.propertyId)].filter(Boolean))
   const missingNights = quote && !quote.ok && quote.reason === 'missing' ? quote.missingNights : 0
   useEffect(() => {
@@ -190,7 +190,7 @@ function Form() {
     } catch { toast.error('Неуспешна заявка') } finally { setBusy(false) }
   }
 
-  const itemBody = (e: Extra) => ({ propertyId: e.propertyId, adults: int(e.adults, 1), children: 0, totalAmount: extraTotal(e), hasPet: false })
+  const itemBody = (e: Extra) => ({ propertyId: e.propertyId, adults: int(e.adults, 1), children: int(e.children), totalAmount: extraTotal(e), hasPet: false })
   const nameOf = (id: string) => props?.find(x => x.id === id)?.name ?? 'Имот'
 
   /** Един платец: една група, един общ линк. */
@@ -223,7 +223,7 @@ function Form() {
   async function saveSeparate() {
     const list = [
       { propertyId, adults: int(adults), children: int(children), total: total ? Number(total) : null, deposit: deposit ? int(deposit) : null, discount: discount ? Number(discount) : null, pet: petsAllowed && hasPet, first: true },
-      ...extras.map(e => ({ propertyId: e.propertyId, adults: int(e.adults, 1), children: 0, total: extraTotal(e), deposit: e.deposit ? int(e.deposit) : null, discount: null, pet: false, first: false })),
+      ...extras.map(e => ({ propertyId: e.propertyId, adults: int(e.adults, 1), children: int(e.children), total: extraTotal(e), deposit: e.deposit ? int(e.deposit) : null, discount: null, pet: false, first: false })),
     ]
     const parts: SavedPart[] = []
     for (const it of list) {
@@ -351,7 +351,7 @@ function Form() {
                 const options = (props ?? []).filter(x => x.id === e.propertyId || !takenIds.has(x.id)).map(x => ({ value: x.id, label: x.name }))
                 const sugg = extraQuotes[e.key]
                 return (
-                  <div key={e.key} className="grid items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_5rem_8rem_auto]">
+                  <div key={e.key} className="grid items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_5rem_5rem_8rem_auto]">
                     <Field id={`xp-${e.key}`} label="Апартамент">
                       <Select value={e.propertyId || null} onValueChange={v => updateExtra(e.key, { propertyId: v ?? '' })} items={options}>
                         <SelectTrigger id={`xp-${e.key}`} className="w-full"><SelectValue placeholder="Избери апартамент" /></SelectTrigger>
@@ -359,6 +359,7 @@ function Form() {
                       </Select>
                     </Field>
                     <Field id={`xa-${e.key}`} label="Възрастни"><Input id={`xa-${e.key}`} type="number" inputMode="numeric" min={1} max={30} value={e.adults} onChange={ev => updateExtra(e.key, { adults: ev.target.value })} /></Field>
+                    <Field id={`xc-${e.key}`} label="Деца"><Input id={`xc-${e.key}`} type="number" inputMode="numeric" min={0} max={30} value={e.children} onChange={ev => updateExtra(e.key, { children: ev.target.value })} /></Field>
                     <Field id={`xt-${e.key}`} label="Сума (€)" hint={!e.touched && sugg == null && e.propertyId && checkIn && checkOut ? 'Няма цена' : undefined}>
                       <Input id={`xt-${e.key}`} type="number" inputMode="decimal" min={0} step="0.01" value={e.touched ? e.total : sugg != null ? sugg.toFixed(2) : ''}
                         onChange={ev => updateExtra(e.key, { total: ev.target.value, touched: ev.target.value !== '' })} />
