@@ -37,6 +37,8 @@ const schema = z.object({
   depositAccount: z.enum(['main', 'alt']).optional(),
   /** Код за плащане: номерът на апартамента в основанието на превода. */
   paymentCode: textOrNull(40),
+  /** Група (комплекс, сграда): по нея се копира и се групират имотите. */
+  groupLabel: textOrNull(100),
 })
 
 /** Само подадените полета. Липсващо = не се променя, null = изчиства. */
@@ -73,6 +75,7 @@ const COLUMNS: Record<keyof PropertyCardPatch, string> = {
   estiUin: 'esti_uin',
   depositAccount: 'deposit_account',
   paymentCode: 'payment_code',
+  groupLabel: 'group_label',
 }
 
 export function toDbColumns(patch: PropertyCardPatch): Record<string, unknown> {
