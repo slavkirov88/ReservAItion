@@ -86,7 +86,7 @@ export default function HoldsPage() {
     const text = buildGuestMessage({
       guestName: h.guest_name, propertyName: h.propertyName, city: null,
       checkIn: day(h.check_in_date), checkOut: day(h.check_out_date) || day(h.check_in_date),
-      total: numOrNull(h.total_amount), paid: numOrNull(h.paid_amount) ?? 0, status: 'hold',
+      total: numOrNull(h.total_amount), paid: numOrNull(h.paid_amount) ?? 0, deposit: numOrNull(h.deposit_amount), status: 'hold',
     })
     const link = await fetchGuestLink(h.id)
     if (await copyText(appendGuestLink(text, link))) toast.success(link ? 'Съобщението с линк за госта е копирано' : 'Съобщението е копирано (без линк за госта)'); else toast.error('Не успях да копирам')

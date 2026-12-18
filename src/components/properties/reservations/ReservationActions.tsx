@@ -43,7 +43,7 @@ export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx:
   async function copy() {
     const text = buildGuestMessage({
       guestName: row.guestName, propertyName: row.propertyName, city: row.city,
-      checkIn: row.checkIn, checkOut: row.checkOut, total: row.total, paid: row.paid, status: row.status,
+      checkIn: row.checkIn, checkOut: row.checkOut, total: row.total, paid: row.paid, deposit: row.status === 'hold' ? row.depositAmount : null, status: row.status,
     })
     const link = await fetchGuestLink(row.id)
     if (await copyText(appendGuestLink(text, link))) toast.success(link ? 'Съобщението с линк за госта е копирано' : 'Съобщението е копирано (без линк за госта)'); else toast.error('Не успях да копирам')
