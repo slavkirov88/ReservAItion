@@ -43,7 +43,7 @@ const MODES: { value: Mode; title: string; hint: string }[] = [
 type SavedPart = { id: string; propertyName: string; text: string }
 /** group = един общ линк за всички апартаменти; separate = по една резервация с отделно съобщение; single = един апартамент. */
 type Saved = { kind: 'single' | 'group' | 'separate'; parts: SavedPart[]; link: string | null; text: string; mode: Mode; propertyName: string; checkIn: string; checkOut: string; at: string }
-type Extra = { key: string; propertyId: string; adults: string; children: string; total: string; touched: boolean; deposit: string }
+type Extra = { key: string; propertyId: string; adults: string; children: string; cot: boolean; total: string; touched: boolean; deposit: string }
 const MAX_EXTRAS = 4
 
 async function errorOf(r: Response): Promise<string> {
@@ -140,7 +140,7 @@ function Form() {
   }, [extras, props, checkIn, checkOut, seasons])
   const extraTotal = (e: Extra): number | null => (e.touched ? numOrNull(e.total) : extraQuotes[e.key] ?? null)
   const updateExtra = (key: string, patch: Partial<Extra>) => setExtras(list => list.map(e => (e.key === key ? { ...e, ...patch } : e)))
-  const addExtra = () => setExtras(list => (list.length >= MAX_EXTRAS ? list : [...list, { key: Math.random().toString(36).slice(2), propertyId: '', adults: '2', children: '0', total: '', touched: false, deposit: '' }]))
+  const addExtra = () => setExtras(list => (list.length >= MAX_EXTRAS ? list : [...list, { key: Math.random().toString(36).slice(2), propertyId: '', adults: '2', children: '0', cot: false, total: '', touched: false, deposit: '' }]))
   const takenIds = new Set([propertyId, ...extras.map(e => e.propertyId)].filter(Boolean))
   const missingNights = quote && !quote.ok && quote.reason === 'missing' ? quote.missingNights : 0
   useEffect(() => {
@@ -190,7 +190,7 @@ function Form() {
     } catch { toast.error('Неуспешна заявка') } finally { setBusy(false) }
   }
 
-  const itemBody = (e: Extra) => ({ propertyId: e.propertyId, adults: int(e.adults, 1), children: int(e.children), totalAmount: extraTotal(e), hasPet: false })
+  const itemBody = (e: Extra) => ({ propertyId: e.propertyId, adults: int(e.adults, 1), children: int(e.children), totalAmount: extraTotal(e), hasPet: false, cot: e.cot })
   const nameOf = (id: string) => props?.find(x => x.id === id)?.name ?? 'Имот'
 
   /** Един платец: една група, един общ линк. */
@@ -222,8 +222,8 @@ function Form() {
   /** Различни платци: по една резервация за апартамент, всяка със свое съобщение. */
   async function saveSeparate() {
     const list = [
-      { propertyId, adults: int(adults), children: int(children), total: total ? Number(total) : null, deposit: deposit ? int(deposit) : null, discount: discount ? Number(discount) : null, pet: petsAllowed && hasPet, first: true },
-      ...extras.map(e => ({ propertyId: e.propertyId, adults: int(e.adults, 1), children: int(e.children), total: extraTotal(e), deposit: e.deposit ? int(e.deposit) : null, discount: null, pet: false, first: false })),
+      { propertyId, adults: int(adults), children: int(children), total: total ? Number(total) : null, deposit: deposit ? int(deposit) : null, discount: discount ? Number(discount) : null, pet: petsAllowed && hasPet, cot, first: true },
+      ...extras.map(e => ({ propertyId: e.propertyId, adults: int(e.adults, 1), children: int(e.children), total: extraTotal(e), deposit: e.deposit ? int(e.deposit) : null, discount: null, pet: false, cot: e.cot, first: false })),
     ]
     const parts: SavedPart[] = []
     for (const it of list) {
@@ -231,7 +231,7 @@ function Form() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           propertyId: it.propertyId, checkIn, checkOut, guestName, guestPhone, adults: it.adults, children: it.children,
-          cot: it.first && cot, extraTowels: it.first ? int(towels) : 0, extraSheets: it.first ? int(sheets) : 0, cleanerNote: note,
+          cot: it.cot, extraTowels: it.first ? int(towels) : 0, extraSheets: it.first ? int(sheets) : 0, cleanerNote: note,
           depositAmount: it.deposit, mode, totalAmount: it.total, paidAmount: it.first && paid ? Number(paid) : null, hasPet: it.pet, discountAmount: it.discount,
         }),
       })
@@ -365,6 +365,7 @@ function Form() {
                         onChange={ev => updateExtra(e.key, { total: ev.target.value, touched: ev.target.value !== '' })} />
                     </Field>
                     <Button type="button" variant="outline" size="icon" aria-label="Махни апартамента" onClick={() => setExtras(list => list.filter(x => x.key !== e.key))}><Trash2 className="h-4 w-4" /></Button>
+                    <div className="flex items-center gap-2 sm:col-span-full"><Switch id={`xk-${e.key}`} checked={e.cot} onCheckedChange={c => updateExtra(e.key, { cot: c })} /><Label htmlFor={`xk-${e.key}`}>Кошара</Label></div>
                     {!onePayer && (
                       <Field id={`xd-${e.key}`} label="Капаро (€)"><Input id={`xd-${e.key}`} type="number" inputMode="decimal" min={0} value={e.deposit} onChange={ev => updateExtra(e.key, { deposit: ev.target.value })} /></Field>
                     )}
