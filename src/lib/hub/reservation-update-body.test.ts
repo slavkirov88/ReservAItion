@@ -27,7 +27,7 @@ describe('parseReservationUpdateBody', () => {
   })
   it('rejects when neither dates nor property given', () => {
     bad({})
-    bad({ totalAmount: 100 })
+    ok({ totalAmount: 100 })
   })
   it('rejects invalid dates', () => {
     bad({ checkIn: '2026-02-30', checkOut: '2026-03-02' })

@@ -46,7 +46,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   // RLS пази от чужди резервации
   const { data: cur, error: ce } = await ctx.db.from('reservations')
-    .select('id, status, property_id, check_in_date, check_out_date, has_pet, paid_amount')
+    .select('id, status, property_id, check_in_date, check_out_date, has_pet, paid_amount, total_amount, adults, children')
     .eq('id', id).maybeSingle()
   if (ce) return NextResponse.json({ error: ce.message }, { status: 500 })
   if (!cur) return NextResponse.json({ error: 'Резервацията не е намерена' }, { status: 404 })
@@ -64,16 +64,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (cur.status === 'hold' && b.checkIn && newIn < todayInSofia()) {
     return NextResponse.json({ error: 'Задържане за минала дата не е позволено' }, { status: 400 })
   }
-  if (b.totalAmount != null && cur.paid_amount != null && Number(cur.paid_amount) > b.totalAmount) {
+  const finalTotal = b.totalAmount ?? (cur.total_amount != null ? Number(cur.total_amount) : null)
+  const finalPaid = b.paidAmount ?? (cur.paid_amount != null ? Number(cur.paid_amount) : null)
+  if (finalTotal != null && finalPaid != null && finalPaid > finalTotal) {
     return NextResponse.json({ error: 'Платеното не може да е повече от общата сума' }, { status: 400 })
   }
 
-  if (newProp !== cur.property_id) {
+  if (newProp !== cur.property_id || b.hasPet === true) {
     // собственост на наемателя + активен имот; RLS и изричен tenant_id
     const { data: target } = await ctx.db.from('properties').select('id, pets_allowed')
       .eq('id', newProp).eq('tenant_id', ctx.tenantId).eq('active', true).maybeSingle()
     if (!target) return NextResponse.json({ error: 'Имотът не е намерен' }, { status: 404 })
-    if (cur.has_pet === true && target.pets_allowed !== true) {
+    if ((b.hasPet ?? cur.has_pet === true) && target.pets_allowed !== true) {
       return NextResponse.json({ error: 'Този имот не приема домашни любимци' }, { status: 400 })
     }
   }
@@ -87,6 +89,21 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const patch: Record<string, unknown> = { property_id: newProp, check_in_date: newIn, check_out_date: newOut }
   if (b.totalAmount != null) patch.total_amount = b.totalAmount
+  if (b.guestName != null) patch.guest_name = b.guestName
+  if (b.guestPhone != null) patch.guest_phone = b.guestPhone
+  if (b.adults != null || b.children != null) {
+    const a = b.adults ?? Number(cur.adults ?? 1)
+    const c = b.children ?? Number(cur.children ?? 0)
+    patch.adults = a; patch.children = c; patch.guests_count = a + c
+  }
+  if (b.cot != null) patch.cot = b.cot
+  if (b.hasPet != null) patch.has_pet = b.hasPet
+  if (b.extraTowels != null) patch.extra_towels = b.extraTowels
+  if (b.extraSheets != null) patch.extra_sheets = b.extraSheets
+  if (b.cleanerNote != null) patch.cleaner_note = b.cleanerNote.trim() || null
+  if (b.depositAmount !== undefined) patch.deposit_amount = b.depositAmount
+  if (b.paidAmount != null) patch.paid_amount = b.paidAmount
+  if (b.discountAmount !== undefined) patch.discount_amount = b.discountAmount
   // Условието по статус и стари стойности не позволява презаписване, ако междувременно е променена
   const { data: upd, error } = await ctx.db.from('reservations').update(patch).eq('id', id)
     .in('status', ['hold', 'confirmed']).eq('property_id', cur.property_id).eq('check_in_date', cur.check_in_date)
@@ -105,6 +122,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ error: clashText(late) }, { status: 409 })
     }
   } catch { /* записът е валиден; проверката по крон ще вдигне предупреждение при двойна резервация */ }
+
+  // Капарото на група е общо: пази се в групата, затова го сменяме и там (ако миграция 035 липсва, пропускаме тихо).
+  if (b.depositAmount !== undefined) {
+    const { data: g } = await ctx.db.from('reservations').select('group_id').eq('id', id).maybeSingle()
+    const gid = (g as { group_id?: string | null } | null)?.group_id
+    if (gid) await ctx.db.from('reservation_groups').update({ deposit_amount: b.depositAmount }).eq('id', gid)
+  }
 
   return NextResponse.json({ ok: true, propertyId: newProp, checkIn: newIn, checkOut: newOut })
 }

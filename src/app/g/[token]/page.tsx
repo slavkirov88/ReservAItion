@@ -202,9 +202,9 @@ export default async function GuestPage({ params, searchParams }: {
           <Text>{t.holdHint}</Text>
           {pay && (
             <div className="space-y-2 pt-1">
-              <CopyField label={`${t.iban}${pay.bankName ? ` (${pay.bankName})` : ''}`} value={pay.iban} />
+              <CopyField label={`${t.iban}${pay.bankName ? ` (${pay.bankName})` : ''}`} value={pay.iban} copyLabel={lang === 'en' ? 'Copy' : undefined} doneLabel={lang === 'en' ? 'Copied' : undefined} />
               <p className="text-sm text-zinc-400">{t.recipient}: <span className="text-zinc-200">{pay.company}</span></p>
-              {pay.code && <CopyField label={t.reference} value={pay.code} />}
+              {pay.code && <CopyField label={t.reference} value={pay.code} copyLabel={lang === 'en' ? 'Copy' : undefined} doneLabel={lang === 'en' ? 'Copied' : undefined} />}
               <p className="text-xs text-zinc-500">{t.referenceHint}</p>
             </div>
           )}
