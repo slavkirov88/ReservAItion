@@ -23,6 +23,10 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   let patch: Record<string, unknown>
   if (action === 'paid') {
     patch = { status: 'confirmed', hold_expires_at: null }
+    // „Платено“ на задържане значи, че капарото е платено: записваме го като платена сума (ако още няма платено).
+    const { data: r } = await ctx.db.from('reservations').select('deposit_amount, paid_amount').eq('id', id).eq('status', 'hold').maybeSingle()
+    const dep = r?.deposit_amount != null ? Number(r.deposit_amount) : 0
+    if (dep > 0 && (r?.paid_amount == null || Number(r.paid_amount) === 0)) patch.paid_amount = dep
   } else {
     // release = само задържани; cancel = задържани или потвърдени (платени, но гостът не идва)
     const allowed = action === 'cancel' ? ['hold', 'confirmed'] : ['hold']
