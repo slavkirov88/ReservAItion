@@ -16,6 +16,8 @@ const item = z.object({
   cot: z.boolean().default(false),
   extraTowels: z.number().int().min(0).max(50).default(0),
   extraSheets: z.number().int().min(0).max(50).default(0),
+  /** Бележка за чистачката само за този апартамент. Празна = общата бележка на групата. */
+  cleanerNote: z.string().max(500).default(''),
 })
 
 const schema = z.object({
