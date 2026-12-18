@@ -15,12 +15,12 @@ import { OwnerPicker, type PickedOwner } from './OwnerPicker'
 const s = (v: number | string | null | undefined) => (v == null ? '' : String(v))
 const ACCOUNTS = [{ value: 'main', label: 'Основна сметка' }, { value: 'alt', label: 'Втора сметка' }]
 
-export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
+export function DataTab({ p, onSaved, groups = [] }: { p: Prop; onSaved: () => void; groups?: string[] }) {
   const { draft, set, dirty } = useDraft({
     city: s(p.city), building: s(p.building), capacityGuests: s(p.capacityGuests),
     minStay: s(p.minStay), managementFeePct: s(p.managementFeePct), bookingCommissionPct: s(p.bookingCommissionPct), propertyNotes: s(p.propertyNotes),
     estiEnabled: p.estiEnabled, estiFloor: s(p.estiFloor), estiRoom: s(p.estiRoom), estiUin: s(p.estiUin),
-    depositAccount: p.depositAccount ?? 'main', paymentCode: s(p.paymentCode),
+    depositAccount: p.depositAccount ?? 'main', paymentCode: s(p.paymentCode), groupLabel: s(p.group_label),
   })
   const [saving, setSaving] = useState(false)
   const [owner, setOwner] = useState<PickedOwner | null>(p.owner ?? null)
@@ -37,7 +37,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
       capacityGuests: parseNumField(draft.capacityGuests), minStay: parseNumField(draft.minStay),
       managementFeePct: parseNumField(draft.managementFeePct), bookingCommissionPct: parseNumField(draft.bookingCommissionPct), propertyNotes: draft.propertyNotes,
       estiEnabled: draft.estiEnabled, estiFloor: draft.estiFloor, estiRoom: draft.estiRoom, estiUin: draft.estiUin,
-      depositAccount: draft.depositAccount, paymentCode: draft.paymentCode,
+      depositAccount: draft.depositAccount, paymentCode: draft.paymentCode, groupLabel: draft.groupLabel,
     })
     setSaving(false)
     if (err) { toast.error(err); return }
@@ -70,6 +70,10 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
           <datalist id="city-options">{cities.map(c => <option key={c} value={c} />)}</datalist></Field>
         <Field id="capacityGuests" label="Колко души побира">
           <UnitInput id="capacityGuests" unit="гости" type="number" min={1} max={100} step={1} value={draft.capacityGuests} onChange={v => set({ capacityGuests: v })} />
+        </Field>
+        <Field id="groupLabel" label="Група" hint="Комплекс или сграда, в която е. Имотите с една и съща група се избират заедно при копиране.">
+          <Input id="groupLabel" list="group-options" maxLength={100} value={draft.groupLabel} onChange={e => set({ groupLabel: e.target.value })} />
+          <datalist id="group-options">{groups.map(g => <option key={g} value={g} />)}</datalist>
         </Field>
         <Field id="building" label="Сграда или адрес" hint="Име на хотел, номер на улица." wide><Input id="building" maxLength={200} value={draft.building} onChange={e => set({ building: e.target.value })} /></Field>
         <Field id="minStay" label="Минимален престой">

@@ -12,6 +12,7 @@ import { DataTab } from '@/components/properties/setup/DataTab'
 import { PricesTab } from '@/components/properties/setup/PricesTab'
 import { GuestTab } from '@/components/properties/setup/GuestTab'
 import { LinksTab } from '@/components/properties/setup/LinksTab'
+import { CopyToPanel } from '@/components/properties/setup/CopyToPanel'
 import { errorOf, useOrigin, type Prop, type Season } from '@/components/properties/setup/shared'
 
 const TABS = ['data', 'prices', 'guest', 'links']
@@ -57,6 +58,7 @@ function PropertySettings() {
         actions={<Link href="/properties/setup" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Всички имоти</Link>}
       />
       {loaded && !prop && <EmptyState title="Имотът не е намерен" action={{ label: 'Към имотите', href: '/properties/setup' }} />}
+      {prop && allProps.length > 1 && <CopyToPanel p={prop} others={allProps.filter(x => x.id !== prop.id)} />}
       {prop && (
         <Tabs value={tab} onValueChange={v => setTab(String(v))}>
           <TabsList>
@@ -65,7 +67,7 @@ function PropertySettings() {
             <TabsTrigger value="guest">За госта</TabsTrigger>
             <TabsTrigger value="links">Връзки</TabsTrigger>
           </TabsList>
-          <TabsContent value="data" keepMounted><DataTab p={prop} onSaved={load} /></TabsContent>
+          <TabsContent value="data" keepMounted><DataTab p={prop} onSaved={load} groups={[...new Set(allProps.map(x => (x.group_label ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'bg'))} /></TabsContent>
           <TabsContent value="prices" keepMounted><PricesTab p={prop} seasons={seasons} others={allProps.filter(x => x.id !== prop.id)} onSaved={load} /></TabsContent>
           <TabsContent value="guest" keepMounted><GuestTab p={prop} others={allProps.filter(x => x.id !== prop.id)} /></TabsContent>
           <TabsContent value="links" keepMounted><LinksTab p={prop} origin={origin} onSaved={load} /></TabsContent>
