@@ -1,4 +1,4 @@
-import { nightsBetween } from './dates'
+import { nightsBetween, todayInSofia } from './dates'
 import { greeting } from './first-name'
 import { joinCodes } from './payment-code'
 
@@ -7,6 +7,11 @@ const H = 3_600_000
 
 export function holdExpiresAt(now: Date): string {
   return new Date(now.getTime() + HOLD_HOURS * H).toISOString()
+}
+/** Краят на деня (23:59 по София) като ISO, за „задържано до дата“. */
+export function endOfDaySofia(day: string): string {
+  const winter = new Date(`${day}T23:59:00+02:00`)
+  return todayInSofia(winter) === day ? winter.toISOString() : new Date(`${day}T23:59:00+03:00`).toISOString()
 }
 export function isExpired(expiresAt: string, now: Date): boolean {
   return Date.parse(expiresAt) <= now.getTime()

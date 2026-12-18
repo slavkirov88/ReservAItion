@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { requireTenant } from '@/lib/hub/db'
 import { addDays, todayInSofia } from '@/lib/hub/dates'
 import { findClash } from '@/lib/hub/conflicts'
+import { endOfDaySofia } from '@/lib/hub/holds'
 import { isUuid } from '@/lib/hub/ids'
 import { loadOccupancy } from '@/lib/hub/occupancy-store'
 import { parseReservationUpdateBody } from '@/lib/hub/reservation-update-body'
@@ -104,6 +105,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (b.depositAmount !== undefined) patch.deposit_amount = b.depositAmount
   if (b.paidAmount != null) patch.paid_amount = b.paidAmount
   if (b.discountAmount !== undefined) patch.discount_amount = b.discountAmount
+  if (b.holdUntil != null) {
+    if (cur.status !== 'hold') return NextResponse.json({ error: 'Срок има само задържана резервация' }, { status: 400 })
+    if (b.holdUntil < todayInSofia()) return NextResponse.json({ error: 'Срокът не може да е в миналото' }, { status: 400 })
+    patch.hold_expires_at = endOfDaySofia(b.holdUntil)
+    patch.hold_reminder_stage = 0
+  }
   // Условието по статус и стари стойности не позволява презаписване, ако междувременно е променена
   const { data: upd, error } = await ctx.db.from('reservations').update(patch).eq('id', id)
     .in('status', ['hold', 'confirmed']).eq('property_id', cur.property_id).eq('check_in_date', cur.check_in_date)

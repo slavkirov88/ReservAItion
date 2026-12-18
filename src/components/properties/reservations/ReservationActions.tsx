@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/properties/setup/ConfirmDialog'
 import { copyText, fetchGuestLink } from '@/components/properties/setup/shared'
 import { appendGuestLink, buildGuestMessage } from '@/lib/hub/guest-message'
 import type { ListRow } from '@/lib/hub/reservation-list'
+import { AddPaymentDialog } from './AddPaymentDialog'
 import { EditReservationDialog } from './EditReservationDialog'
 import { EditDatesDialog } from './EditDatesDialog'
 import { MoveDialog } from './MoveDialog'
@@ -18,6 +19,7 @@ export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx:
   const [cancelOpen, setCancelOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [fullOpen, setFullOpen] = useState(false)
+  const [payOpen, setPayOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const active = row.status === 'hold' || row.status === 'confirmed'
@@ -68,6 +70,7 @@ export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx:
           {isHold && <DropdownMenuItem onClick={() => post('paid', 'Отбелязано като платено')}>Платено</DropdownMenuItem>}
           <DropdownMenuItem onClick={copy}>Копирай съобщение за госта</DropdownMenuItem>
           <DropdownMenuItem onClick={copyLink}>Копирай само линка</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setPayOpen(true)}>Добави плащане</DropdownMenuItem>
           <DropdownMenuItem onClick={() => setFullOpen(true)}>Редактирай</DropdownMenuItem>
           <DropdownMenuItem onClick={() => setEditOpen(true)}>Промени дати</DropdownMenuItem>
           <DropdownMenuItem onClick={() => setMoveOpen(true)}>Премести в друг имот</DropdownMenuItem>
@@ -79,6 +82,7 @@ export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx:
         description={`${row.guestName}, ${row.propertyName}. Датите се освобождават и отпадат от календарите на Booking и Airbnb.`}
         confirmLabel="Откажи резервацията" onConfirm={() => post('cancel', 'Резервацията е отказана')} />
       {editOpen && <EditDatesDialog row={row} ctx={ctx} open={editOpen} onOpenChange={setEditOpen} onDone={onChanged} />}
+      {payOpen && <AddPaymentDialog row={row} open={payOpen} onOpenChange={setPayOpen} onDone={onChanged} />}
       {fullOpen && <EditReservationDialog row={row} open={fullOpen} onOpenChange={setFullOpen} onDone={onChanged} />}
       {moveOpen && <MoveDialog row={row} ctx={ctx} open={moveOpen} onOpenChange={setMoveOpen} onDone={onChanged} />}
     </div>

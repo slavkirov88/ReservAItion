@@ -31,6 +31,7 @@ export function EditReservationDialog({ row, open, onOpenChange, onDone }: {
   const [towels, setTowels] = useState(String(row.extraTowels))
   const [sheets, setSheets] = useState(String(row.extraSheets))
   const [note, setNote] = useState(row.cleanerNote)
+  const [holdUntil, setHoldUntil] = useState(row.holdExpiresAt ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(new Date(row.holdExpiresAt)) : '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -46,6 +47,7 @@ export function EditReservationDialog({ row, open, onOpenChange, onDone }: {
       extraTowels: tw, extraSheets: sh, cleanerNote: note, depositAmount: d, discountAmount: disc, paidAmount: p ?? 0,
     }
     if (t != null) body.totalAmount = t
+    if (row.status === 'hold' && holdUntil) body.holdUntil = holdUntil
     setBusy(true); setError('')
     try {
       const r = await fetch(`/api/hub/reservations/${row.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -80,6 +82,7 @@ export function EditReservationDialog({ row, open, onOpenChange, onDone }: {
           {field('Допълнително бельо', num(sheets, setSheets))}
           <label className="flex items-center gap-2"><input type="checkbox" checked={cot} onChange={e => setCot(e.target.checked)} /> Бебешка кошара</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={pet} onChange={e => setPet(e.target.checked)} /> Домашен любимец</label>
+          {row.status === 'hold' && <div className="col-span-2">{field('Задържано до (гостът трябва да плати до тази дата)', <input type="date" value={holdUntil} onChange={e => setHoldUntil(e.target.value)} className={input} />)}</div>}
           <div className="col-span-2">{field('Бележка за чистачката', <textarea rows={2} value={note} onChange={e => setNote(e.target.value)} className={input} />)}</div>
         </div>
         <p className="text-xs text-muted-foreground">Промяна на сумата тук не преизчислява цената сама. Ако резервацията е част от група, капарото се сменя за цялата група.</p>
