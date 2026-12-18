@@ -41,6 +41,7 @@ export async function updateSession(request: NextRequest) {
     || pathname.startsWith('/refund-policy')
     || pathname.startsWith('/v/')
     || pathname.startsWith('/g/')
+    || pathname.startsWith('/p/')
 
   if (!user && !isAuthPage && !isPublicApi && !isPublicPage) {
     const login = new URL('/login', request.url)

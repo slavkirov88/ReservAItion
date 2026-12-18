@@ -3,12 +3,19 @@ import { requireTenant } from '@/lib/hub/db'
 import { addDays, nightsBetween, todayInSofia } from '@/lib/hub/dates'
 import { findClash } from '@/lib/hub/conflicts'
 import { depositMessage, holdExpiresAt } from '@/lib/hub/holds'
+import { paymentCodeOf } from '@/lib/hub/payment-code'
 import { depositAccountKey, pickDepositAccount } from '@/lib/hub/bank-account'
 import { loadOccupancy } from '@/lib/hub/occupancy-store'
 import { parseReservationBody } from '@/lib/hub/reservation-body'
 import { reservationUrl } from '@/lib/app-url'
 import { sendTelegram } from '@/lib/lead-notify'
 import { linkGuest } from '@/lib/crm/guest-link'
+
+/** Кодът за плащане, зададен ръчно на имота. Липсваща колона (миграция 035 не е пусната) = няма код. */
+async function ownCode(db: { from: (t: string) => any }, propertyId: string): Promise<string | null> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { data } = await db.from('properties').select('payment_code').eq('id', propertyId).maybeSingle()
+  return (data?.payment_code as string | null | undefined) ?? null
+}
 
 export async function POST(request: Request) {
   const ctx = await requireTenant()
@@ -61,7 +68,7 @@ export async function POST(request: Request) {
     ? depositMessage({
         guestName: b.guestName, property: property.name, checkIn: b.checkIn, checkOut: b.checkOut,
         amount: b.depositAmount ?? null, iban: account.iban, bankName: account.bankName,
-        company: account.company, expiresAt: expires,
+        company: account.company, expiresAt: expires, code: paymentCodeOf(String(property.name), await ownCode(ctx.db, property.id)),
       })
     : null
 

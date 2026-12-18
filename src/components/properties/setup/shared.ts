@@ -10,6 +10,8 @@ export type Prop = {
   estiEnabled: boolean; estiFloor: string | null; estiRoom: string | null; estiUin: string | null
   /** Коя банкова сметка от Профила се праща за капаро. */
   depositAccount: 'main' | 'alt'
+  /** Код за плащане (номер на апартамента); празно = взема се от името. */
+  paymentCode: string | null
   seasonRates: { seasonId: string; nightlyRate: number; weekendRate: number | null }[]
 }
 export type Season = { id: string; name: string; startDate: string; endDate: string; extra?: { id: string; startDate: string; endDate: string }[] }

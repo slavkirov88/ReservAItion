@@ -1,4 +1,4 @@
-import { buildGuestMessage } from './guest-message'
+import { buildGroupGuestMessage, buildGuestMessage } from './guest-message'
 
 const base = {
   guestName: 'Иван Петров', propertyName: 'Студио 1', city: 'Созопол',
@@ -44,5 +44,19 @@ describe('buildGuestMessage', () => {
   })
   it('has no placeholders', () => {
     expect(buildGuestMessage(base)).not.toMatch(/[{}\[\]]|undefined|null/)
+  })
+})
+
+describe('buildGroupGuestMessage', () => {
+  it('lists every apartment with the combined total', () => {
+    const m = buildGroupGuestMessage({
+      guestName: 'Мария Иванова',
+      items: [
+        { propertyName: 'Студио 222', checkIn: '2027-07-10', checkOut: '2027-07-14', total: 400 },
+        { propertyName: 'Студио 224', checkIn: '2027-07-10', checkOut: '2027-07-14', total: 320 },
+      ],
+    })
+    for (const s of ['Здравейте, Мария!', 'Студио 222', 'Студио 224', '4 нощувки', '720,00 €']) expect(m).toContain(s)
+    expect(m).not.toContain('Иванова')
   })
 })

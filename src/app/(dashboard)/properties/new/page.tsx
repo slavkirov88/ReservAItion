@@ -3,7 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
-import { Check } from 'lucide-react'
+import { Check, Plus, Trash2 } from 'lucide-react'
 import { PropertiesNav } from '@/components/properties/PropertiesNav'
 import { DateRangePicker } from '@/components/properties/DateRangePicker'
 import { BookingRefreshCard } from '@/components/properties/BookingRefreshCard'
@@ -23,7 +23,7 @@ import { nightsBetween, todayInSofia } from '@/lib/hub/dates'
 import { formatBg, occupiedNights } from '@/lib/hub/date-range'
 import { suggestTotalDetailed, type PricingSeason } from '@/lib/hub/pricing'
 import { toPricingSeasons, type SeasonWithPeriods } from '@/lib/hub/season-periods'
-import { appendGuestLink, buildGuestMessage } from '@/lib/hub/guest-message'
+import { appendGuestLink, buildGroupGuestMessage, buildGuestMessage } from '@/lib/hub/guest-message'
 import { missingRatesHint, remainingAmount, summaryLines, validateNewReservation } from '@/lib/hub/booking-summary'
 import type { OccupancyItem } from '@/lib/hub/types'
 import { cn } from '@/lib/utils'
@@ -40,7 +40,11 @@ const MODES: { value: Mode; title: string; hint: string }[] = [
   { value: 'confirmed', title: 'Потвърдена', hint: 'Резервацията е сигурна веднага, датите са блокирани.' },
 ]
 
-type Saved = { id: string; text: string; mode: Mode; propertyName: string; checkIn: string; checkOut: string; at: string }
+type SavedPart = { id: string; propertyName: string; text: string }
+/** group = един общ линк за всички апартаменти; separate = по една резервация с отделно съобщение; single = един апартамент. */
+type Saved = { kind: 'single' | 'group' | 'separate'; parts: SavedPart[]; link: string | null; text: string; mode: Mode; propertyName: string; checkIn: string; checkOut: string; at: string }
+type Extra = { key: string; propertyId: string; adults: string; total: string; touched: boolean; deposit: string }
+const MAX_EXTRAS = 4
 
 async function errorOf(r: Response): Promise<string> {
   try { return (await r.json()).error ?? `Грешка ${r.status}` } catch { return `Грешка ${r.status}` }
@@ -72,6 +76,8 @@ function Form() {
   const [paid, setPaid] = useState('')
   const [totalTouched, setTotalTouched] = useState(false)
   const [mode, setMode] = useState<Mode>('hold')
+  const [extras, setExtras] = useState<Extra[]>([])
+  const [onePayer, setOnePayer] = useState(true)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState<Saved | null>(null)
@@ -116,6 +122,26 @@ function Form() {
     })
   }, [prop, checkIn, checkOut, seasons, hasPet, petsAllowed, discountNum])
   const suggestion = quote && quote.ok ? quote : null
+  // Допълнителните апартаменти: същите дати, цената им се смята сама, освен ако не е въведена ръчно.
+  const extraQuotes = useMemo(() => {
+    const out: Record<string, number | null> = {}
+    for (const e of extras) {
+      const ep = props?.find(x => x.id === e.propertyId)
+      if (!ep || !checkIn || !checkOut) { out[e.key] = null; continue }
+      const seasonRates: Record<string, { nightlyRate: number | null; weekendRate: number | null }> = {}
+      for (const r of ep.seasonRates ?? []) seasonRates[r.seasonId] = { nightlyRate: r.nightlyRate, weekendRate: r.weekendRate }
+      const q = suggestTotalDetailed({
+        nightlyRate: ep.nightlyRate, weekendRate: ep.weekendRate, cleaningFee: ep.cleaningFee, checkIn, checkOut, seasons, seasonRates,
+        hasPet: false, petsAllowed: ep.petsAllowed === true, petFee: ep.petFee ?? null, petFeeMode: ep.petFeeMode ?? 'stay', discount: null,
+      })
+      out[e.key] = q.ok ? q.total : null
+    }
+    return out
+  }, [extras, props, checkIn, checkOut, seasons])
+  const extraTotal = (e: Extra): number | null => (e.touched ? numOrNull(e.total) : extraQuotes[e.key] ?? null)
+  const updateExtra = (key: string, patch: Partial<Extra>) => setExtras(list => list.map(e => (e.key === key ? { ...e, ...patch } : e)))
+  const addExtra = () => setExtras(list => (list.length >= MAX_EXTRAS ? list : [...list, { key: Math.random().toString(36).slice(2), propertyId: '', adults: '2', total: '', touched: false, deposit: '' }]))
+  const takenIds = new Set([propertyId, ...extras.map(e => e.propertyId)].filter(Boolean))
   const missingNights = quote && !quote.ok && quote.reason === 'missing' ? quote.missingNights : 0
   useEffect(() => {
     if (!totalTouched) setTotal(suggestion ? suggestion.total.toFixed(2) : '')
@@ -137,8 +163,11 @@ function Form() {
     const errs = validateNewReservation({ propertyId, checkIn, checkOut, guestName, guestPhone, adults: int(adults) })
     setErrors(errs)
     if (Object.keys(errs).length > 0) { toast.error('Провери маркираните полета'); return }
+    if (extras.some(x => !x.propertyId || int(x.adults) < 1)) { toast.error('Избери апартамент и възрастни за всеки допълнителен ред'); return }
     setBusy(true)
     try {
+      if (extras.length > 0 && onePayer) { await saveGroup(); return }
+      if (extras.length > 0) { await saveSeparate(); return }
       const r = await fetch('/api/hub/reservations', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -157,21 +186,89 @@ function Form() {
         total: totalNum, paid: paidNum ?? 0, deposit: depositNum, status: mode,
       })
       toast.success('Записано. Датите са блокирани.')
-      setSaved({ id: String(d.id), text, mode, propertyName: prop?.name ?? 'Имот', checkIn, checkOut, at: new Date().toISOString() })
+      setSaved({ kind: 'single', parts: [{ id: String(d.id), propertyName: prop?.name ?? 'Имот', text }], link: null, text, mode, propertyName: prop?.name ?? 'Имот', checkIn, checkOut, at: new Date().toISOString() })
     } catch { toast.error('Неуспешна заявка') } finally { setBusy(false) }
+  }
+
+  const itemBody = (e: Extra) => ({ propertyId: e.propertyId, adults: int(e.adults, 1), children: 0, totalAmount: extraTotal(e), hasPet: false })
+  const nameOf = (id: string) => props?.find(x => x.id === id)?.name ?? 'Имот'
+
+  /** Един платец: една група, един общ линк. */
+  async function saveGroup() {
+    const r = await fetch('/api/hub/reservations/group', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        checkIn, checkOut, guestName, guestPhone, cleanerNote: note, mode, depositAmount: deposit ? int(deposit) : null,
+        items: [
+          { propertyId, adults: int(adults), children: int(children), totalAmount: total ? Number(total) : null, discountAmount: discount ? Number(discount) : null,
+            hasPet: petsAllowed && hasPet, cot, extraTowels: int(towels), extraSheets: int(sheets) },
+          ...extras.map(itemBody),
+        ],
+      }),
+    })
+    if (!r.ok) { toast.error(await errorOf(r)); return }
+    const d = await r.json()
+    const names = [prop?.name ?? 'Имот', ...extras.map(e => nameOf(e.propertyId))]
+    const text: string = d.message ?? buildGroupGuestMessage({
+      guestName, items: [
+        { propertyName: names[0], checkIn, checkOut, total: totalNum },
+        ...extras.map((e, i) => ({ propertyName: names[i + 1], checkIn, checkOut, total: extraTotal(e) })),
+      ],
+    })
+    toast.success('Групата е записана. Датите са блокирани.')
+    setSaved({ kind: 'group', parts: [], link: d.link ?? null, text, mode, propertyName: names.join(', '), checkIn, checkOut, at: new Date().toISOString() })
+  }
+
+  /** Различни платци: по една резервация за апартамент, всяка със свое съобщение. */
+  async function saveSeparate() {
+    const list = [
+      { propertyId, adults: int(adults), children: int(children), total: total ? Number(total) : null, deposit: deposit ? int(deposit) : null, discount: discount ? Number(discount) : null, pet: petsAllowed && hasPet, first: true },
+      ...extras.map(e => ({ propertyId: e.propertyId, adults: int(e.adults, 1), children: 0, total: extraTotal(e), deposit: e.deposit ? int(e.deposit) : null, discount: null, pet: false, first: false })),
+    ]
+    const parts: SavedPart[] = []
+    for (const it of list) {
+      const r = await fetch('/api/hub/reservations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          propertyId: it.propertyId, checkIn, checkOut, guestName, guestPhone, adults: it.adults, children: it.children,
+          cot: it.first && cot, extraTowels: it.first ? int(towels) : 0, extraSheets: it.first ? int(sheets) : 0, cleanerNote: note,
+          depositAmount: it.deposit, mode, totalAmount: it.total, paidAmount: it.first && paid ? Number(paid) : null, hasPet: it.pet, discountAmount: it.discount,
+        }),
+      })
+      if (!r.ok) {
+        const msg = await errorOf(r)
+        toast.error(parts.length > 0 ? `${nameOf(it.propertyId)}: ${msg}. Вече са записани: ${parts.map(x => x.propertyName).join(', ')}.` : `${nameOf(it.propertyId)}: ${msg}`)
+        if (parts.length > 0) break
+        return
+      }
+      const d = await r.json()
+      const pname = nameOf(it.propertyId)
+      const text: string = d.message ?? buildGuestMessage({
+        guestName, propertyName: pname, city: props?.find(x => x.id === it.propertyId)?.city ?? null, checkIn, checkOut,
+        total: it.total, paid: it.first && paid ? Number(paid) : 0, deposit: it.deposit, status: mode,
+      })
+      parts.push({ id: String(d.id), propertyName: pname, text })
+    }
+    if (parts.length === 0) return
+    toast.success(`Записани са ${parts.length} отделни резервации. Датите са блокирани.`)
+    setSaved({ kind: 'separate', parts, link: null, text: '', mode, propertyName: parts.map(x => x.propertyName).join(', '), checkIn, checkOut, at: new Date().toISOString() })
   }
 
   function reset() {
     setSaved(null); setErrors({}); setCheckIn(''); setCheckOut(''); setGuestName(''); setGuestPhone('')
     setAdults('2'); setChildren('0'); setTowels('0'); setSheets('0'); setCot(false); setHasPet(false); setNote('')
-    setDiscount(''); setDeposit(''); setTotal(''); setPaid(''); setTotalTouched(false); setMode('hold')
+    setDiscount(''); setDeposit(''); setTotal(''); setPaid(''); setTotalTouched(false); setMode('hold'); setExtras([]); setOnePayer(true)
     setFormKey(k => k + 1)
   }
 
-  async function copy() {
+  async function copyPart(part: SavedPart) {
+    const link = await fetchGuestLink(part.id)
+    if (await copyText(appendGuestLink(part.text, link))) toast.success(link ? 'Съобщението с линк за госта е копирано' : 'Съобщението е копирано (без линк за госта)'); else toast.error('Не успях да копирам')
+  }
+  async function copyGroup() {
     if (!saved) return
-    const link = await fetchGuestLink(saved.id)
-    if (await copyText(appendGuestLink(saved.text, link))) toast.success(link ? 'Съобщението с линк за госта е копирано' : 'Съобщението е копирано (без линк за госта)'); else toast.error('Не успях да копирам')
+    const text = saved.link ? `${saved.text}\n\nВсичко за резервацията ви (апартаменти, сума, плащане): ${saved.link}` : saved.text
+    if (await copyText(text)) toast.success('Съобщението с общия линк е копирано'); else toast.error('Не успях да копирам')
   }
 
   if (saved) {
@@ -181,16 +278,30 @@ function Form() {
         <PageHeader title="Нова резервация" />
         <Card className="max-w-xl">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-emerald-300" />{saved.mode === 'hold' ? 'Датите са задържани за 48 часа' : 'Резервацията е потвърдена'}</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-emerald-300" />{saved.mode === 'hold' ? 'Датите са задържани за 48 часа' : saved.kind === 'single' ? 'Резервацията е потвърдена' : 'Резервациите са потвърдени'}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div>
-              <p className="mb-1 text-sm font-medium">Съобщение за госта</p>
-              <pre className="whitespace-pre-wrap rounded-lg bg-muted/40 p-3 text-sm">{saved.text}</pre>
-            </div>
+            {saved.kind === 'separate' ? saved.parts.map(part => (
+              <div key={part.id} className="space-y-2">
+                <p className="text-sm font-medium">{part.propertyName}</p>
+                <pre className="whitespace-pre-wrap rounded-lg bg-muted/40 p-3 text-sm">{part.text}</pre>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => copyPart(part)}>Копирай съобщението</Button>
+                  <Link href={`/properties/reservations?focus=${part.id}`} className={buttonVariants({ variant: 'outline' })}>Към резервацията</Link>
+                </div>
+              </div>
+            )) : (
+              <div>
+                <p className="mb-1 text-sm font-medium">{saved.kind === 'group' ? 'Съобщение за клиентката (с общ линк)' : 'Съобщение за госта'}</p>
+                <pre className="whitespace-pre-wrap rounded-lg bg-muted/40 p-3 text-sm">{saved.text}</pre>
+                {saved.kind === 'group' && saved.link && <p className="mt-2 break-all text-xs text-muted-foreground">Общ линк: {saved.link}. Може да го препраща на останалите, които ще плащат.</p>}
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
-              <Button onClick={copy}>Копирай съобщение за госта</Button>
-              <Link href={`/properties/reservations?focus=${saved.id}`} className={buttonVariants({ variant: 'outline' })}>Към резервацията</Link>
+              {saved.kind === 'group' && <Button onClick={copyGroup}>Копирай съобщение с общия линк</Button>}
+              {saved.kind === 'single' && <Button onClick={() => copyPart(saved.parts[0])}>Копирай съобщение за госта</Button>}
+              {saved.kind !== 'separate' && saved.parts[0] && <Link href={`/properties/reservations?focus=${saved.parts[0].id}`} className={buttonVariants({ variant: 'outline' })}>Към резервацията</Link>}
+              {saved.kind === 'group' && <Link href="/properties/holds" className={buttonVariants({ variant: 'outline' })}>Към задържаните</Link>}
               <Button variant="outline" onClick={reset}>Нова резервация</Button>
             </div>
           </CardContent>
@@ -229,6 +340,48 @@ function Form() {
                 {err('dates')}
               </div>
               {shortStay && <p className="text-sm text-amber-300">Престоят е по-кратък от минималния за имота ({nights} {nights === 1 ? 'нощувка' : 'нощувки'} вместо {prop?.minStay}). Можеш да запазиш въпреки това.</p>}
+            </CardContent>
+          </Card>
+
+          <Card className="overflow-visible">
+            <CardHeader><CardTitle>Още апартаменти</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {extras.length === 0 && <p className="text-sm text-muted-foreground">Ако гостът взема няколко апартамента със същите дати, добави ги тук.</p>}
+              {extras.map(e => {
+                const options = (props ?? []).filter(x => x.id === e.propertyId || !takenIds.has(x.id)).map(x => ({ value: x.id, label: x.name }))
+                const sugg = extraQuotes[e.key]
+                return (
+                  <div key={e.key} className="grid items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_5rem_8rem_auto]">
+                    <Field id={`xp-${e.key}`} label="Апартамент">
+                      <Select value={e.propertyId || null} onValueChange={v => updateExtra(e.key, { propertyId: v ?? '' })} items={options}>
+                        <SelectTrigger id={`xp-${e.key}`} className="w-full"><SelectValue placeholder="Избери апартамент" /></SelectTrigger>
+                        <SelectContent>{options.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+                      </Select>
+                    </Field>
+                    <Field id={`xa-${e.key}`} label="Възрастни"><Input id={`xa-${e.key}`} type="number" inputMode="numeric" min={1} max={30} value={e.adults} onChange={ev => updateExtra(e.key, { adults: ev.target.value })} /></Field>
+                    <Field id={`xt-${e.key}`} label="Сума (€)" hint={!e.touched && sugg == null && e.propertyId && checkIn && checkOut ? 'Няма цена' : undefined}>
+                      <Input id={`xt-${e.key}`} type="number" inputMode="decimal" min={0} step="0.01" value={e.touched ? e.total : sugg != null ? sugg.toFixed(2) : ''}
+                        onChange={ev => updateExtra(e.key, { total: ev.target.value, touched: ev.target.value !== '' })} />
+                    </Field>
+                    <Button type="button" variant="outline" size="icon" aria-label="Махни апартамента" onClick={() => setExtras(list => list.filter(x => x.key !== e.key))}><Trash2 className="h-4 w-4" /></Button>
+                    {!onePayer && (
+                      <Field id={`xd-${e.key}`} label="Капаро (€)"><Input id={`xd-${e.key}`} type="number" inputMode="decimal" min={0} value={e.deposit} onChange={ev => updateExtra(e.key, { deposit: ev.target.value })} /></Field>
+                    )}
+                  </div>
+                )
+              })}
+              {extras.length < MAX_EXTRAS && <Button type="button" variant="outline" onClick={addExtra}><Plus className="mr-1 h-4 w-4" />Добави апартамент</Button>}
+              {extras.length > 0 && (
+                <div className="flex items-start gap-3 rounded-lg border p-3">
+                  <Switch id="onePayer" checked={onePayer} onCheckedChange={setOnePayer} />
+                  <div className="space-y-0.5">
+                    <Label htmlFor="onePayer">Плаща един човек за всички</Label>
+                    <p className="text-xs text-muted-foreground">{onePayer
+                      ? 'Един общ линк със сумата за всички апартаменти, общото капаро и банковата сметка. Клиентът може да го препраща. Основанието е 222 и 224.'
+                      : 'Отделна резервация за всеки апартамент, със свое съобщение, капаро и линк. Така всеки плаща за своя.'}</p>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -307,6 +460,16 @@ function Form() {
               <span className="font-medium">Общо</span>
               <Money value={totalNum} className="text-2xl font-semibold" />
             </div>
+            {extras.length > 0 && (
+              <div className="space-y-1 border-t pt-2">
+                {extras.map(e => (
+                  <div key={e.key} className="flex justify-between gap-3"><span className="text-muted-foreground">{e.propertyId ? nameOf(e.propertyId) : 'Апартамент'}</span><Money value={extraTotal(e)} /></div>
+                ))}
+                {[totalNum, ...extras.map(extraTotal)].every(v => v != null) && (
+                  <div className="flex items-baseline justify-between pt-1"><span className="font-medium">Общо за всички</span><Money value={[totalNum, ...extras.map(extraTotal)].reduce<number>((a, v) => a + (v ?? 0), 0)} className="text-xl font-semibold" /></div>
+                )}
+              </div>
+            )}
             {(paidNum != null || deposit !== '') && (
               <dl className="space-y-1">
                 {deposit !== '' && <div className="flex justify-between"><dt className="text-muted-foreground">Капаро</dt><dd><Money value={numOrNull(deposit)} /></dd></div>}
@@ -315,7 +478,7 @@ function Form() {
             )}
             {afterDeposit != null && <div className="flex justify-between"><span className="text-muted-foreground">Остава след капаро</span><Money value={afterDeposit} className="font-medium" /></div>}
             {remaining != null && <div className="flex justify-between"><span className="text-muted-foreground">{paidNum == null && depositNum != null ? 'Остава (докато капарото не е платено)' : 'Остава за плащане'}</span><Money value={remaining} className="font-medium" /></div>}
-            <Button type="submit" size="lg" disabled={busy} className="w-full">{busy ? 'Запазвам...' : mode === 'hold' ? 'Запази задържането' : 'Запази резервацията'}</Button>
+            <Button type="submit" size="lg" disabled={busy} className="w-full">{busy ? 'Запазвам...' : extras.length > 0 && onePayer ? (mode === 'hold' ? 'Запази групата' : 'Запази групата (потвърдена)') : mode === 'hold' ? 'Запази задържането' : 'Запази резервацията'}</Button>
           </CardContent>
         </Card>
       </form>
