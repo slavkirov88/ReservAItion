@@ -77,7 +77,7 @@ export async function POST(request: Request) {
     check_in_date: b.checkIn, check_out_date: b.checkOut,
     status: isHold ? 'hold' : 'confirmed', channel: 'manual',
     adults: it.adults, children: it.children, guests_count: it.adults + it.children,
-    cot: it.cot, extra_towels: it.extraTowels, extra_sheets: it.extraSheets, cleaner_note: b.cleanerNote || null,
+    cot: it.cot, extra_towels: it.extraTowels, extra_sheets: it.extraSheets, cleaner_note: it.cleanerNote || b.cleanerNote || null,
     deposit_amount: null, hold_expires_at: expires,
     total_amount: it.totalAmount ?? null, paid_amount: null,
     has_pet: it.hasPet, discount_amount: it.discountAmount ?? null,
