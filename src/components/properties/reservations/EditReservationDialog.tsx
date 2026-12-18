@@ -24,7 +24,7 @@ export function EditReservationDialog({ row, open, onOpenChange, onDone }: {
   const [children, setChildren] = useState(String(row.children))
   const [total, setTotal] = useState(money(row.total))
   const [paid, setPaid] = useState(money(row.paid))
-  const [deposit, setDeposit] = useState(money(row.depositAmount))
+  const [deposit, setDeposit] = useState(money(row.groupId ? row.groupDeposit : row.depositAmount))
   const [discount, setDiscount] = useState(money(row.discount))
   const [cot, setCot] = useState(row.cot)
   const [pet, setPet] = useState(row.hasPet)
@@ -76,7 +76,7 @@ export function EditReservationDialog({ row, open, onOpenChange, onDone }: {
           {field('Деца', num(children, setChildren))}
           {field('Обща сума (€)', num(total, setTotal, '0.01'))}
           {field('Намаление (€)', num(discount, setDiscount, '0.01'))}
-          {field('Капаро (€)', num(deposit, setDeposit, '0.01'))}
+          {field(row.groupId ? 'Капаро за цялата група (€)' : 'Капаро (€)', num(deposit, setDeposit, '0.01'))}
           {field('Платено (€)', num(paid, setPaid, '0.01'))}
           {field('Допълнителни кърпи', num(towels, setTowels))}
           {field('Допълнително бельо', num(sheets, setSheets))}
