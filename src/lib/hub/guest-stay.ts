@@ -15,6 +15,8 @@ export interface GuestStay {
   total: number | null
   paid: number | null
   holdExpiresAt: string | null
+  /** Поискано капаро (директна резервация); при Booking и Airbnb няма. */
+  depositAmount: number | null
   /** Колко души има в резервацията, ако знаем. */
   expected: number | null
   estiSubmittedAt: string | null
@@ -34,7 +36,7 @@ const positive = (n: number | null) => (n != null && Number.isFinite(n) && n > 0
 export async function loadGuestStay(db: SupabaseClient, token: string): Promise<GuestStay | null> {
   if (!isGuestToken(token)) return null
   const { data: r } = await db.from('reservations')
-    .select('id, status, check_in_date, check_out_date, guest_name, total_amount, paid_amount, hold_expires_at, property_id, tenant_id, guests_count, adults, children, esti_submitted_at, esti_unlocked_at, midstay_overrides, left_at')
+    .select('id, status, check_in_date, check_out_date, guest_name, total_amount, paid_amount, hold_expires_at, deposit_amount, property_id, tenant_id, guests_count, adults, children, esti_submitted_at, esti_unlocked_at, midstay_overrides, left_at')
     .eq('guest_token', token).maybeSingle()
   if (r) {
     if (!r.property_id) return null
@@ -44,7 +46,7 @@ export async function loadGuestStay(db: SupabaseClient, token: string): Promise<
       kind: 'reservation', id: String(r.id), tenantId: String(r.tenant_id), propertyId: String(r.property_id),
       status: String(r.status), checkIn, checkOut: r.check_out_date ? day(r.check_out_date) : checkIn,
       guestName: String(r.guest_name ?? ''), total: numOrNull(r.total_amount), paid: numOrNull(r.paid_amount),
-      holdExpiresAt: strOrNull(r.hold_expires_at),
+      holdExpiresAt: strOrNull(r.hold_expires_at), depositAmount: positive(numOrNull(r.deposit_amount)),
       expected: positive(numOrNull(r.guests_count)) ?? positive(split),
       estiSubmittedAt: strOrNull(r.esti_submitted_at), estiUnlockedAt: strOrNull(r.esti_unlocked_at),
       midstayOverrides: parseOverrides(r.midstay_overrides), leftAt: strOrNull(r.left_at),
@@ -63,7 +65,7 @@ export async function loadGuestStay(db: SupabaseClient, token: string): Promise<
     checkIn: day(b.start_date), checkOut: day(b.end_date),
     guestName: typeof info.name === 'string' ? info.name : '',
     // Суми не показваме: гостът плаща на Booking/Airbnb.
-    total: null, paid: null, holdExpiresAt: null,
+    total: null, paid: null, holdExpiresAt: null, depositAmount: null,
     expected: adults == null ? null : positive(adults + Number(numOrNull(info.children) ?? 0)),
     estiSubmittedAt: strOrNull(b.esti_submitted_at), estiUnlockedAt: strOrNull(b.esti_unlocked_at),
     midstayOverrides: parseOverrides(b.midstay_overrides), leftAt: strOrNull(b.left_at),
