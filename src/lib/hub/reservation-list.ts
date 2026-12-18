@@ -54,11 +54,18 @@ export interface ListRow {
   holdExpiresAt: string | null
   hasPet: boolean
   discount: number | null
+  depositAmount: number | null
+  adults: number
+  children: number
+  cot: boolean
+  extraTowels: number
+  extraSheets: number
+  cleanerNote: string
 }
 
 const num = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
 
-export const LIST_SELECT = 'id, guest_name, guest_phone, guest_id, property_id, status, check_in_date, check_out_date, total_amount, paid_amount, hold_expires_at, has_pet, discount_amount, properties(name, city)'
+export const LIST_SELECT = 'id, guest_name, guest_phone, guest_id, property_id, status, check_in_date, check_out_date, total_amount, paid_amount, hold_expires_at, has_pet, discount_amount, deposit_amount, adults, children, cot, extra_towels, extra_sheets, cleaner_note, properties(name, city)'
 
 export function toListRow(r: Record<string, unknown>): ListRow {
   const joined = Array.isArray(r.properties) ? r.properties[0] : r.properties
@@ -75,5 +82,7 @@ export function toListRow(r: Record<string, unknown>): ListRow {
     total, paid, remaining: total == null ? null : Math.max(0, Math.round((total - paid) * 100) / 100),
     holdExpiresAt: r.hold_expires_at ? String(r.hold_expires_at) : null,
     hasPet: r.has_pet === true, discount: num(r.discount_amount),
+    depositAmount: num(r.deposit_amount), adults: num(r.adults) ?? 1, children: num(r.children) ?? 0, cot: r.cot === true,
+    extraTowels: num(r.extra_towels) ?? 0, extraSheets: num(r.extra_sheets) ?? 0, cleanerNote: r.cleaner_note ? String(r.cleaner_note) : ''
   }
 }
