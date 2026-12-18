@@ -7,6 +7,7 @@ import { endOfDaySofia } from '@/lib/hub/holds'
 import { isUuid } from '@/lib/hub/ids'
 import { loadOccupancy } from '@/lib/hub/occupancy-store'
 import { parseReservationUpdateBody } from '@/lib/hub/reservation-update-body'
+import { attachGroupDeposits } from '@/lib/hub/group-deposit'
 import { LIST_SELECT, toListRow } from '@/lib/hub/reservation-list'
 
 const day = (v: unknown): string => String(v).slice(0, 10)
@@ -29,7 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     .eq('id', id).eq('tenant_id', ctx.tenantId).not('property_id', 'is', null).maybeSingle()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!data) return NextResponse.json({ error: 'Резервацията не е намерена' }, { status: 404 })
-  return NextResponse.json({ today: todayInSofia(), reservation: toListRow(data as Record<string, unknown>) })
+  return NextResponse.json({ today: todayInSofia(), reservation: (await attachGroupDeposits(ctx.db, [toListRow(data as Record<string, unknown>)]))[0] })
 }
 
 /** Промяна на дати и/или имот на задържана или потвърдена резервация. */
@@ -102,7 +103,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (b.extraTowels != null) patch.extra_towels = b.extraTowels
   if (b.extraSheets != null) patch.extra_sheets = b.extraSheets
   if (b.cleanerNote != null) patch.cleaner_note = b.cleanerNote.trim() || null
-  if (b.depositAmount !== undefined) patch.deposit_amount = b.depositAmount
+  // Резервация от група: капарото е общо и живее в групата, не в самата резервация.
+  let groupId: string | null = null
+  if (b.depositAmount !== undefined || b.holdUntil != null) {
+    const { data: g } = await ctx.db.from('reservations').select('group_id').eq('id', id).maybeSingle()
+    groupId = (g as { group_id?: string | null } | null)?.group_id ?? null
+  }
+  if (b.depositAmount !== undefined && !groupId) patch.deposit_amount = b.depositAmount
   if (b.paidAmount != null) patch.paid_amount = b.paidAmount
   if (b.discountAmount !== undefined) patch.discount_amount = b.discountAmount
   if (b.holdUntil != null) {
@@ -131,10 +138,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   } catch { /* записът е валиден; проверката по крон ще вдигне предупреждение при двойна резервация */ }
 
   // Капарото на група е общо: пази се в групата, затова го сменяме и там (ако миграция 035 липсва, пропускаме тихо).
-  if (b.depositAmount !== undefined) {
-    const { data: g } = await ctx.db.from('reservations').select('group_id').eq('id', id).maybeSingle()
-    const gid = (g as { group_id?: string | null } | null)?.group_id
-    if (gid) await ctx.db.from('reservation_groups').update({ deposit_amount: b.depositAmount }).eq('id', gid)
+  if (groupId && b.depositAmount !== undefined) {
+    await ctx.db.from('reservation_groups').update({ deposit_amount: b.depositAmount }).eq('id', groupId)
+  }
+  // Срокът на задържане важи за целия групов оферт: същият срок и за другите задържани апартаменти.
+  if (groupId && b.holdUntil != null) {
+    await ctx.db.from('reservations').update({ hold_expires_at: endOfDaySofia(b.holdUntil), hold_reminder_stage: 0 })
+      .eq('group_id', groupId).eq('status', 'hold')
   }
 
   return NextResponse.json({ ok: true, propertyId: newProp, checkIn: newIn, checkOut: newOut })
