@@ -368,13 +368,13 @@ function Form() {
                     </Field>
                     <Field id={`xa-${e.key}`} label="Възрастни"><Input id={`xa-${e.key}`} type="number" inputMode="numeric" min={1} max={30} value={e.adults} onChange={ev => updateExtra(e.key, { adults: ev.target.value })} /></Field>
                     <Field id={`xc-${e.key}`} label="Деца"><Input id={`xc-${e.key}`} type="number" inputMode="numeric" min={0} max={30} value={e.children} onChange={ev => updateExtra(e.key, { children: ev.target.value })} /></Field>
-                    <Field id={`xt-${e.key}`} label="Сума (€)" hint={!e.touched && sugg == null && e.propertyId && checkIn && checkOut ? 'Няма цена' : undefined}>
+                    <Field id={`xt-${e.key}`} label="Сума (€)" hint={e.touched ? 'Въведена ръчно. Изтрий я, за да се смята сама.' : sugg == null && e.propertyId && checkIn && checkOut ? 'Няма цена' : undefined}>
                       <Input id={`xt-${e.key}`} type="number" inputMode="decimal" min={0} step="0.01" value={e.touched ? e.total : sugg != null ? sugg.toFixed(2) : ''}
                         onChange={ev => updateExtra(e.key, { total: ev.target.value, touched: ev.target.value !== '' })} />
                     </Field>
                     <Button type="button" variant="outline" size="icon" aria-label="Махни апартамента" onClick={() => setExtras(list => list.filter(x => x.key !== e.key))}><Trash2 className="h-4 w-4" /></Button>
                     <div className="grid gap-3 sm:col-span-full sm:grid-cols-4">
-                      <Field id={`xdc-${e.key}`} label="Намаление (€)"><Input id={`xdc-${e.key}`} type="number" inputMode="decimal" min={0} step="0.01" value={e.discount} onChange={ev => updateExtra(e.key, { discount: ev.target.value })} /></Field>
+                      <Field id={`xdc-${e.key}`} label="Намаление (€)"><Input id={`xdc-${e.key}`} type="number" inputMode="decimal" min={0} step="0.01" value={e.discount} onChange={ev => updateExtra(e.key, { discount: ev.target.value, touched: false, total: '' })} /></Field>
                       <Field id={`xtw-${e.key}`} label="Допълнителни кърпи"><Input id={`xtw-${e.key}`} type="number" inputMode="numeric" min={0} value={e.towels} onChange={ev => updateExtra(e.key, { towels: ev.target.value })} /></Field>
                       <Field id={`xsh-${e.key}`} label="Допълнителни чаршафи"><Input id={`xsh-${e.key}`} type="number" inputMode="numeric" min={0} value={e.sheets} onChange={ev => updateExtra(e.key, { sheets: ev.target.value })} /></Field>
                       {!onePayer && <Field id={`xd-${e.key}`} label="Капаро (€)"><Input id={`xd-${e.key}`} type="number" inputMode="decimal" min={0} value={e.deposit} onChange={ev => updateExtra(e.key, { deposit: ev.target.value })} /></Field>}
@@ -434,7 +434,7 @@ function Form() {
             <CardHeader><CardTitle>Цена и плащане</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field id="discount" label={`Намаление${who} (€)`}><Input id="discount" type="number" inputMode="decimal" min={0} step="0.01" value={discount} onChange={e => setDiscount(e.target.value)} /></Field>
+                <Field id="discount" label={`Намаление${who} (€)`}><Input id="discount" type="number" inputMode="decimal" min={0} step="0.01" value={discount} onChange={e => { setDiscount(e.target.value); setTotalTouched(false) }} /></Field>
                 <Field id="deposit" label={extras.length > 0 ? (onePayer ? 'Капаро за всички апартаменти (€)' : `Капаро${who} (€)`) : 'Капаро (€)'}><Input id="deposit" type="number" inputMode="decimal" min={0} value={deposit} onChange={e => setDeposit(e.target.value)} /></Field>
                 <Field id="total" label={`Обща сума${who} (€)`} hint={!totalTouched && suggestion ? suggestion.description : undefined}>
                   <Input id="total" type="number" inputMode="decimal" min={0} step="0.01" value={total} onChange={e => { setTotal(e.target.value); setTotalTouched(e.target.value !== '') }} />
