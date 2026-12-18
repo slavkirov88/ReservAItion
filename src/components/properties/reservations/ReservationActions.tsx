@@ -42,7 +42,23 @@ export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx:
     } catch { toast.error('Грешка при връзката') } finally { setBusy(false); onChanged() }
   }
 
+  /** Част от група: общо съобщение и общ линк за всички апартаменти (един платец). */
+  async function groupCopy(): Promise<{ message: string; link: string } | null> {
+    if (!row.groupId) return null
+    try {
+      const r = await fetch(`/api/hub/reservations/${row.id}/group-message`)
+      if (!r.ok) return null
+      const d = await r.json() as { group?: boolean; message?: string; link?: string }
+      return d.group && d.message && d.link ? { message: d.message, link: d.link } : null
+    } catch { return null }
+  }
+
   async function copy() {
+    const g = await groupCopy()
+    if (g) {
+      if (await copyText(appendGuestLink(g.message, g.link))) toast.success('Общото съобщение за групата е копирано'); else toast.error('Не успях да копирам')
+      return
+    }
     const text = buildGuestMessage({
       guestName: row.guestName, propertyName: row.propertyName, city: row.city,
       checkIn: row.checkIn, checkOut: row.checkOut, total: row.total, paid: row.paid, deposit: row.status === 'hold' ? row.depositAmount : null, status: row.status,
@@ -52,6 +68,11 @@ export function ReservationActions({ row, ctx, onChanged }: { row: ListRow; ctx:
   }
 
   async function copyLink() {
+    const g = await groupCopy()
+    if (g) {
+      if (await copyText(g.link)) toast.success('Общият линк за групата е копиран'); else toast.error('Не успях да копирам')
+      return
+    }
     const link = await fetchGuestLink(row.id)
     if (link && await copyText(link)) toast.success('Линкът за госта е копиран'); else toast.error('Не успях да създам линк')
   }
