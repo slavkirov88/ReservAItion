@@ -52,3 +52,22 @@ export function appendGuestLink(text: string, link: string | null | undefined): 
 
 Всичко за престоя ви (плащане, инструкции, въпроси): ${link}`
 }
+
+export interface GroupGuestMessageInput {
+  guestName: string
+  items: { propertyName: string; checkIn: string; checkOut: string; total: number | null }[]
+}
+
+/** Потвърждение за няколко апартамента наведнъж (когато плащането е уредено или не се иска капаро). */
+export function buildGroupGuestMessage(i: GroupGuestMessageInput): string {
+  const lines = [greeting(i.guestName), `С удоволствие потвърждавам резервацията ви за ${i.items.length} апартамента:`, '']
+  for (const it of i.items) {
+    const n = nightsBetween(it.checkIn, it.checkOut)
+    lines.push(`• ${it.propertyName}: ${dmy(it.checkIn)} - ${dmy(it.checkOut)} (${n === 1 ? '1 нощувка' : `${n} нощувки`})${it.total != null ? `, ${formatEur(it.total)}` : ''}`)
+  }
+  if (i.items.every(it => it.total != null)) {
+    lines.push('', `Обща сума: ${formatEur(Math.round(i.items.reduce((a, it) => a + (it.total ?? 0), 0) * 100) / 100)}`)
+  }
+  lines.push('', 'Ако имате въпроси, пишете ми.')
+  return lines.join('\n')
+}

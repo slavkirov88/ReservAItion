@@ -1,5 +1,6 @@
 import { nightsBetween } from './dates'
 import { greeting } from './first-name'
+import { joinCodes } from './payment-code'
 
 export const HOLD_HOURS = 48
 const H = 3_600_000
@@ -28,6 +29,8 @@ function sofia(iso: string): string {
 export function depositMessage(p: {
   guestName: string; property: string; checkIn: string; checkOut: string
   amount: number | null; iban: string; bankName: string; company: string; expiresAt: string
+  /** Код за плащане (номер на апартамента). Без него основанието е датата на настаняване. */
+  code?: string | null
 }): string {
   const nights = nightsBetween(p.checkIn, p.checkOut)
   const nightsText = nights === 1 ? '1 нощувка' : `${nights} нощувки`
@@ -36,7 +39,32 @@ export function depositMessage(p: {
     greeting(p.guestName),
     `Запазих ${p.property} за ${p.checkIn} до ${p.checkOut} (${nightsText}).`,
     `За потвърждение е нужно капаро ${amount} до ${sofia(p.expiresAt)} часа.`,
-    `Банкова сметка: ${p.iban}${p.bankName ? ` (${p.bankName})` : ''}, получател ${p.company}. Основание: ${p.checkIn}.`,
+    `Банкова сметка: ${p.iban}${p.bankName ? ` (${p.bankName})` : ''}, получател ${p.company}. Основание: ${p.code?.trim() || p.checkIn}.`,
     `След този срок датите се освобождават.`,
   ].join('\n')
+}
+
+export interface GroupMessageItem { property: string; code: string; checkIn: string; checkOut: string; total: number | null }
+
+const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`
+
+/** Съобщение за няколко апартамента наведнъж: общо, общо капаро, една банкова сметка, един код. */
+export function groupDepositMessage(p: {
+  guestName: string; items: GroupMessageItem[]; deposit: number | null
+  iban: string; bankName: string; company: string; expiresAt: string
+}): string {
+  const total = p.items.every(i => i.total != null) ? Math.round(p.items.reduce((a, i) => a + (i.total ?? 0), 0) * 100) / 100 : null
+  const lines = [
+    greeting(p.guestName),
+    `Запазих ${p.items.length} апартамента за вас:`,
+    ...p.items.map(i => {
+      const n = nightsBetween(i.checkIn, i.checkOut)
+      return `• ${i.property}: ${dmy(i.checkIn)} - ${dmy(i.checkOut)} (${n === 1 ? '1 нощувка' : `${n} нощувки`})${i.total != null ? `, ${i.total} €` : ''}`
+    }),
+  ]
+  if (total != null) lines.push(`Обща сума: ${total} €`)
+  lines.push(`За потвърждение е нужно общо капаро ${p.deposit != null ? `${p.deposit} €` : 'уговореното капаро'} до ${sofia(p.expiresAt)} часа.`)
+  lines.push(`Банкова сметка: ${p.iban}${p.bankName ? ` (${p.bankName})` : ''}, получател ${p.company}. Основание: ${joinCodes(p.items.map(i => i.code))}.`)
+  lines.push('След този срок датите се освобождават.')
+  return lines.join('\n')
 }

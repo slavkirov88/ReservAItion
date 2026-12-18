@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireTenant } from '@/lib/hub/db'
 import { isUuid } from '@/lib/hub/ids'
+import { applyGroupAction } from '@/lib/hub/group-actions'
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string; action: string }> }) {
   const ctx = await requireTenant()
@@ -8,6 +9,16 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const { id, action } = await params
   if (action !== 'paid' && action !== 'release' && action !== 'cancel') return NextResponse.json({ error: 'Unknown action' }, { status: 404 })
   if (!isUuid(id)) return NextResponse.json({ error: 'Невалиден идентификатор' }, { status: 400 })
+
+  // Задържан апартамент от група: „Платено“ и „Освободи“ важат за цялата група (един платец, едно задържане).
+  if (action === 'paid' || action === 'release') {
+    const { data: cur } = await ctx.db.from('reservations').select('group_id, status').eq('id', id).maybeSingle()
+    if (cur?.group_id && cur.status === 'hold') {
+      const res = await applyGroupAction(ctx.db, String(cur.group_id), action)
+      if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status })
+      return NextResponse.json({ ok: true, group: true, count: res.count })
+    }
+  }
 
   let patch: Record<string, unknown>
   if (action === 'paid') {

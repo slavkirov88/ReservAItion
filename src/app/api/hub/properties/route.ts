@@ -7,11 +7,14 @@ import { loadSeasonRates } from '@/lib/hub/season-store'
 export async function GET() {
   const ctx = await requireTenant()
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const { data, error } = await ctx.db.from('properties')
-    .select(`id, name, group_label, capacity, ical_key, active, ${PROPERTY_CARD_SELECT}, owner:owners(id, name, phone, stage), channel_links(id, channel, url, last_ok_at, fail_count, last_error)`)
+  const list = (cols: string) => ctx.db.from('properties')
+    .select(`id, name, group_label, capacity, ical_key, active, ${cols}, owner:owners(id, name, phone, stage), channel_links(id, channel, url, last_ok_at, fail_count, last_error)`)
     .eq('active', true).order('name')
+  let { data, error } = await list(PROPERTY_CARD_SELECT)
+  // Миграция 035 още не е пусната: колоната за код за плащане липсва. Списъкът трябва да работи и без нея.
+  if (error && /payment_code/.test(error.message)) ({ data, error } = await list(PROPERTY_CARD_SELECT.replace(', payment_code', '')))
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  const rows = (data ?? []) as Record<string, unknown>[]
+  const rows = (data ?? []) as unknown as Record<string, unknown>[]
   let ratesByProperty: Awaited<ReturnType<typeof loadSeasonRates>>
   try {
     ratesByProperty = await loadSeasonRates(ctx.db, ctx.tenantId, rows.map(r => String(r.id)))

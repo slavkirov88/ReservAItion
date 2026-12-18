@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { parseNumField } from '@/lib/hub/setup-view'
+import { paymentCodeOf } from '@/lib/hub/payment-code'
 import { Field, FieldGroup, SaveBar, UnitInput, useDraft } from './fields'
 import { sendJson, type Prop } from './shared'
 import { OwnerPicker, type PickedOwner } from './OwnerPicker'
@@ -19,7 +20,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
     city: s(p.city), building: s(p.building), capacityGuests: s(p.capacityGuests),
     minStay: s(p.minStay), managementFeePct: s(p.managementFeePct), bookingCommissionPct: s(p.bookingCommissionPct), propertyNotes: s(p.propertyNotes),
     estiEnabled: p.estiEnabled, estiFloor: s(p.estiFloor), estiRoom: s(p.estiRoom), estiUin: s(p.estiUin),
-    depositAccount: p.depositAccount ?? 'main',
+    depositAccount: p.depositAccount ?? 'main', paymentCode: s(p.paymentCode),
   })
   const [saving, setSaving] = useState(false)
   const [owner, setOwner] = useState<PickedOwner | null>(p.owner ?? null)
@@ -36,7 +37,7 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
       capacityGuests: parseNumField(draft.capacityGuests), minStay: parseNumField(draft.minStay),
       managementFeePct: parseNumField(draft.managementFeePct), bookingCommissionPct: parseNumField(draft.bookingCommissionPct), propertyNotes: draft.propertyNotes,
       estiEnabled: draft.estiEnabled, estiFloor: draft.estiFloor, estiRoom: draft.estiRoom, estiUin: draft.estiUin,
-      depositAccount: draft.depositAccount,
+      depositAccount: draft.depositAccount, paymentCode: draft.paymentCode,
     })
     setSaving(false)
     if (err) { toast.error(err); return }
@@ -59,6 +60,9 @@ export function DataTab({ p, onSaved }: { p: Prop; onSaved: () => void }) {
             <SelectTrigger id="depositAccount" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>{ACCOUNTS.map(a => <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>)}</SelectContent>
           </Select>
+        </Field>
+        <Field id="paymentCode" label="Код за плащане" hint={`Номерът, който гостът пише в основанието на превода. Празно = „${paymentCodeOf(p.name)}“ (от името).`}>
+          <Input id="paymentCode" maxLength={40} placeholder={paymentCodeOf(p.name)} value={draft.paymentCode} onChange={e => set({ paymentCode: e.target.value })} />
         </Field>
       </FieldGroup>
       <FieldGroup title="Къде е и колко побира">
