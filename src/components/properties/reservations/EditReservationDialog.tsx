@@ -70,6 +70,7 @@ export function EditReservationDialog({ row, open, onOpenChange, onDone }: {
           <DialogDescription>{row.propertyName}, {row.checkIn} до {row.checkOut}. Датите и имотът се сменят от „Промени дати“ и „Премести“.</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3 text-sm">
+          {row.status === 'hold' && <div className="col-span-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2">{field('Задържано до (срок за плащане)', <input type="date" value={holdUntil} onChange={e => setHoldUntil(e.target.value)} className={input} />)}</div>}
           {field('Име на госта', <input value={name} onChange={e => setName(e.target.value)} className={input} />)}
           {field('Телефон', <input value={phone} onChange={e => setPhone(e.target.value)} className={input} />)}
           {field('Възрастни', num(adults, setAdults))}
@@ -82,7 +83,6 @@ export function EditReservationDialog({ row, open, onOpenChange, onDone }: {
           {field('Допълнително бельо', num(sheets, setSheets))}
           <label className="flex items-center gap-2"><input type="checkbox" checked={cot} onChange={e => setCot(e.target.checked)} /> Бебешка кошара</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={pet} onChange={e => setPet(e.target.checked)} /> Домашен любимец</label>
-          {row.status === 'hold' && <div className="col-span-2">{field('Задържано до (гостът трябва да плати до тази дата)', <input type="date" value={holdUntil} onChange={e => setHoldUntil(e.target.value)} className={input} />)}</div>}
           <div className="col-span-2">{field('Бележка за чистачката', <textarea rows={2} value={note} onChange={e => setNote(e.target.value)} className={input} />)}</div>
         </div>
         <p className="text-xs text-muted-foreground">Промяна на сумата тук не преизчислява цената сама. Ако резервацията е част от група, капарото се сменя за цялата група.</p>
