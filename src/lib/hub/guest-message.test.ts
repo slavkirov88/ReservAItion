@@ -8,7 +8,8 @@ const base = {
 describe('buildGuestMessage', () => {
   it('includes property, city, dates, nights, total, paid and remaining', () => {
     const m = buildGuestMessage(base)
-    expect(m).toContain('Иван Петров')
+    expect(m).toContain('Здравейте, Иван!')
+    expect(m).not.toContain('Петров')
     expect(m).toContain('Студио 1, Созопол')
     expect(m).toContain('20.12.2026')
     expect(m).toContain('22.12.2026')
